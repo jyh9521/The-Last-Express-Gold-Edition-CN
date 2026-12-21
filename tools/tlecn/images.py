@@ -204,18 +204,36 @@ def make_map(path, text):
     m = np.zeros((h, w), np.uint8)
     m[max(y0 - 12, 0):y1 + 12, max(x0 - 12, 0):x1 + 12] = lit[max(y0 - 12, 0):y1 + 12, max(x0 - 12, 0):x1 + 12]
     m = cv2.dilate(m, np.ones((9, 9), np.uint8))
-    # a band of plain paper: the shift that brings the fewest bright marks into the hole
-    best = None
-    for sh in [d * s for s in (1, -1) for d in range(th + 16, th + 120, 4)]:
+    # a band of plain paper: the shift that brings the fewest marks into the hole, bright
+    # lines or dark ones (the tall layout has a map pin under the title, whose dark body
+    # once came up into the fill)
+    mark = cv2.dilate((np.abs(g - loc) > 12).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    # under a crowded title no band is wholly clear: each pixel takes the best shift whose
+    # source pixel there is plain paper (shifts tried in order of how clear their band is)
+    tries = []
+    for sh in [d * s for s in (1, -1) for d in range(th + 16, int(h * 0.5), 2)]:
         if y0 - 12 + sh < 0 or y1 + 12 + sh > h:
             continue
-        bad = int(lit[np.roll(m, sh, axis=0) > 0].sum())
-        if best is None or bad < best[0]:
-            best = (bad, sh)
-    src = np.roll(a, -best[1], axis=0)
-    known = (1 - m).astype(np.float32)
+        tries.append((int(mark[np.roll(m, sh, axis=0) > 0].sum()), sh))
+    tries.sort()
+    src = np.roll(a, -tries[0][1], axis=0)
+    smark = np.roll(mark, -tries[0][1], axis=0)
+    # (the hole's feathered edge included)
+    todo = (cv2.dilate(m, np.ones((9, 9), np.uint8)) > 0) & smark
+    for _bad, sh in tries[1:]:
+        if not todo.any():
+            break
+        ok = todo & ~np.roll(mark, -sh, axis=0)
+        src[ok] = np.roll(a, -sh, axis=0)[ok]
+        smark[ok] = False
+        todo &= ~ok
+    # the light here and the light of the source, both from plain paper only (a pin or a
+    # line nearby would darken or brighten the fill in a patch)
+    known = ((m == 0) & ~mark).astype(np.float32)
     tgt = cv2.GaussianBlur(a * known[..., None], (0, 0), 14) / np.maximum(cv2.GaussianBlur(known, (0, 0), 14), 1e-3)[..., None]
-    fill = src * tgt / np.maximum(cv2.GaussianBlur(src, (0, 0), 12), 1)
+    sk = (~smark).astype(np.float32)
+    sl = cv2.GaussianBlur(src * sk[..., None], (0, 0), 12) / np.maximum(cv2.GaussianBlur(sk, (0, 0), 12), 1e-3)[..., None]
+    fill = src * tgt / np.maximum(sl, 1)
     fm = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 2)[..., None]
     out = a * (1 - fm) + fill * fm
     # the Chinese title
