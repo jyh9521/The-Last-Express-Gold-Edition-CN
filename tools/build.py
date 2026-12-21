@@ -194,18 +194,22 @@ def voice_sbe(existing, used_text):
 
 
 def build_bg(gdir):
-    """Ending journal pages in BG.zip, written as a new archive end (see zippatch)."""
+    """Ending journal pages and document pages in BG.zip, written as a new archive end
+    (see zippatch)."""
     tr = common.read_translations('voice')
     targets = {e['id']: e['target'] for e in (tr['entries'] if tr else [])
                if e['disposition'] == 'translated' and e['target']}
-    pages = bgimages.build_pages(gdir, targets)
+    bg = common.read_translations('bgtext')
+    bg_targets = {e['id']: e['target'] for e in (bg['entries'] if bg else [])
+                  if e['disposition'] == 'translated' and e['target']}
+    pages = bgimages.build_pages(gdir, targets, bg_targets)
     if not pages:
         return {}, []
     keep, tail, sha, size = zippatch.build_tail(gdir / bgimages.BG_ZIP, pages)
     write(bgimages.BG_ZIP + TAIL_SUFFIX, tail)
     entry = {'path': bgimages.BG_ZIP, 'operation': 'tail', 'keep': keep, 'sha256': sha, 'size': size,
              'tail': bgimages.BG_ZIP + TAIL_SUFFIX, 'tail_sha256': common.sha256_bytes(tail)}
-    return {bgimages.BG_ZIP: f'{len(pages)} ending pages'}, [entry]
+    return {bgimages.BG_ZIP: f'{len(pages)} pages'}, [entry]
 
 
 def build_exe(gdir):

@@ -1,0 +1,409 @@
+"""Replace the writing on a document image (letter, telegram, newspaper, diary page) with
+Chinese, keeping the paper, its lighting and texture.
+
+Per page, locales/zh-CN/bg-layout.json lists text blocks as rectangles in image pixels.
+For each block:
+
+1. ink is found as pixels clearly darker than the local paper (grey closing estimates
+   the paper under the strokes), only inside the block;
+2. the strokes are repainted with the paper colour around them: a colour closing (which
+   lifts thin dark strokes to the paper level) smoothed a little, plus grain so the patch
+   does not look flat. Unlike inpainting this never pulls in colour from beyond the sheet's
+   edge. `fill: "telea"` uses inpainting instead (wide strokes on even paper);
+3. the original text lines inside the block are measured (row profile of the ink), and the
+   Chinese text is flowed into the same line positions, with a size taken from the
+   original line height, so the page keeps its layout;
+4. the Chinese is laid on as ink: the paper is darkened by the glyph coverage towards the
+   ink colour sampled from the original strokes, so paper texture and light show through.
+
+Styles: 'hand' (handwriting font, slight per-character wobble), 'type' (typewriter: fixed
+pitch, uneven ink), 'print' (newspaper type), 'plain' (no wobble).
+"""
+
+import math
+
+STYLE_DEFAULTS = {
+    'hand': {'wobble': 0.6, 'lead': 1.0, 'blur': 0.5, 'strength': 0.92},
+    'type': {'wobble': 0.25, 'lead': 1.0, 'blur': 0.45, 'strength': 0.9},
+    'print': {'wobble': 0.0, 'lead': 1.0, 'blur': 0.35, 'strength': 0.95},
+    'plain': {'wobble': 0.0, 'lead': 1.0, 'blur': 0.4, 'strength': 0.92},
+}
+NO_LINE_START = '，。、；：！？”’）》」』…—·'
+NO_LINE_END = '“‘（《「『'
+
+
+def _np():
+    import cv2
+    import numpy as np
+    return cv2, np
+
+
+def paper_region(gray, level, kernel=5, inset=2):
+    """Pixels on the paper sheet: brighter than `level` once thin strokes are closed over
+    (small kernel, so the gaps between two strips of paper stay open), pulled in by `inset`
+    pixels from the sheet's edge so the edge and its shadow are never taken for ink."""
+    cv2, np = _np()
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel, kernel))
+    close = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, k)
+    region = (close > level).astype(np.uint8)
+    if inset:
+        region = cv2.erode(region, np.ones((3, 3), np.uint8), iterations=inset)
+    return region > 0
+
+
+def ink_mask(gray, rect, thresh=0.16, kernel=11, paper_min=0, max_comp_w=None, ink_max=255, grow_back=3):
+    """Strokes inside rect: darker than the local paper by `thresh` (relative). With
+    `paper_min`, only on the paper sheet (see paper_region). Connected pieces wider than
+    `max_comp_w` (a fraction of the rect width: ruled lines) are left alone."""
+    cv2, np = _np()
+    x0, y0, x1, y1 = rect
+    close = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel, kernel)))
+    paper = cv2.GaussianBlur(close, (0, 0), 3)
+    dark = (paper - gray) / np.maximum(paper, 1)
+    m = np.zeros(gray.shape, bool)
+    m[y0:y1, x0:x1] = (dark[y0:y1, x0:x1] > thresh) & (gray[y0:y1, x0:x1] <= ink_max)
+    if paper_min:
+        weak = m.copy()
+        m &= paper_region(gray, paper_min)
+        # strokes cut off where the sheet is folded or shadowed: grow back a few pixels
+        # into dark pixels that touch the strokes already found
+        for _ in range(grow_back):
+            m |= cv2.dilate(m.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+            m &= weak
+    if max_comp_w:
+        n, lab, stats, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), 8)
+        wide = np.where(stats[:, 2] > max_comp_w * (x1 - x0))[0]
+        for i in wide:
+            if i:
+                m[lab == i] = False
+    return m, paper
+
+
+def line_slots(mask, rect, min_gap=2):
+    """Text lines inside rect from the row profile of the ink: [(y0, y1, x0, x1), ...]."""
+    _, np = _np()
+    x0, y0, x1, y1 = rect
+    sub = mask[y0:y1, x0:x1]
+    rows = sub.sum(1)
+    on = rows > max(2, 0.02 * (x1 - x0))
+    slots, start, gap = [], None, 0
+    for i, v in enumerate(list(on) + [False] * (min_gap + 1)):
+        if v:
+            if start is None:
+                start = i
+            gap = 0
+            end = i
+        elif start is not None:
+            gap += 1
+            if gap > min_gap:
+                if end - start >= 3:
+                    cols = np.where(sub[start:end + 1].any(0))[0]
+                    slots.append((y0 + start, y0 + end + 1, x0 + int(cols[0]), x0 + int(cols[-1]) + 1))
+                start, gap = None, 0
+    return slots
+
+
+def merge_thin(slots, typical):
+    """Join slices of one handwritten line split by the row profile (ascenders, descenders)."""
+    out = []
+    for s in slots:
+        if out and (s[1] - s[0] < 0.45 * typical or out[-1][1] - out[-1][0] < 0.45 * typical) \
+                and s[0] - out[-1][1] < 0.35 * typical:
+            p = out.pop()
+            s = (p[0], s[1], min(p[2], s[2]), max(p[3], s[3]))
+        out.append(s)
+    return out
+
+
+def wrap_into(text, font, widths):
+    """Fill lines of the given widths; returns list of lines (may be more than widths)."""
+    lines, cur, i = [], '', 0
+    for ch in text:
+        if ch == '\n':
+            lines.append(cur)
+            cur = ''
+            continue
+        w = widths[min(len(lines), len(widths) - 1)]
+        if cur and font.getlength(cur + ch) > w and ch not in NO_LINE_START and cur[-1] not in NO_LINE_END:
+            lines.append(cur)
+            cur = ch
+        else:
+            cur += ch
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def render(img, layout, texts, fonts_dir, seed=1):
+    """img: BGR uint8 array. layout: page spec. texts: {block id: Chinese text}."""
+    cv2, np = _np()
+    from PIL import Image, ImageDraw, ImageFont
+    rng = np.random.default_rng(seed)
+    out = img.astype(np.float32)
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    h, w = gray.shape
+    total = np.zeros((h, w), bool)
+    plans = []
+    fills = []          # (pixels to repaint, image to take the paper from)
+    k = layout.get('kernel', 11)
+    for blk in layout['blocks']:
+        region = None
+        if blk.get('poly'):
+            # a paper strip or card: everything darker than its own paper is ink; what lies
+            # outside the polygon (table, other strips) never takes part
+            pts = np.array(blk['poly'], np.int32)
+            region = np.zeros(gray.shape, np.uint8)
+            cv2.fillPoly(region, [pts], 1)
+            region = cv2.erode(region, np.ones((3, 3), np.uint8), iterations=blk.get('inset', 1)) > 0
+            xs, ys = pts[:, 0], pts[:, 1]
+            blk.setdefault('rect', [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1])
+            med = np.median(img[region], 0)
+            src = img.copy()
+            src[~region] = med.astype(np.uint8)
+            g = cv2.cvtColor(src, cv2.COLOR_BGR2GRAY).astype(np.float32)
+        else:
+            src, g = img, gray
+        rect = blk['rect']
+        m, _ = ink_mask(g, rect, blk.get('thresh', layout.get('thresh', 0.16)),
+                        blk.get('kernel', k),
+                        blk.get('paper_min', layout.get('paper_min', 0)),
+                        blk.get('max_comp_w', layout.get('max_comp_w')),
+                        blk.get('ink_max', layout.get('ink_max', 255)),
+                        blk.get('grow_back', layout.get('grow_back', 3)))
+        if region is not None:
+            m &= region
+        keep = blk.get('keep_lines', layout.get('keep_lines'))
+        if keep:
+            # long straight dark runs are paper edges, gaps between strips or ruled lines,
+            # not writing: leave them as they are
+            hk = cv2.getStructuringElement(cv2.MORPH_RECT, (keep, 1))
+            runs = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, hk)
+            runs = cv2.dilate(runs, np.ones((3, 1), np.uint8)) > 0
+            m &= ~runs
+        slots = line_slots(m, rect)
+        if slots:
+            typical = float(np.median([s[1] - s[0] for s in slots]))
+            slots = merge_thin(slots, typical)
+        sel = m[rect[1]:rect[3], rect[0]:rect[2]]
+        ink = img[rect[1]:rect[3], rect[0]:rect[2]][sel] if sel.any() else None
+        if ink is not None and len(ink):
+            gi = ink.mean(1)
+            ink = ink[gi <= np.percentile(gi, 30)].mean(0)
+        fit = None
+        if blk.get('fit'):
+            # one typed or written line: its slope and centre from the strokes themselves
+            ys, xs = np.nonzero(m)
+            if len(xs) > 20:
+                vx, vy, px, py = cv2.fitLine(np.column_stack([xs, ys]).astype(np.float32),
+                                             cv2.DIST_HUBER, 0, 0.01, 0.01).ravel()
+                if vx < 0:
+                    vx, vy = -vx, -vy
+                cx = (rect[0] + rect[2]) / 2
+                fit = (cx, float(py + (cx - px) * vy / vx), math.degrees(math.atan2(vy, vx)))
+        plans.append((blk, slots, ink, fit))
+        rep = cv2.dilate(m.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=layout.get('grow', 1)) > 0
+        if region is not None:
+            rep &= region
+        # hand-placed touch-ups: small rects where every darker mark is ink (a stroke that
+        # sits on a fold or shadow and so escaped the paper test above)
+        for ex in blk.get('erase', []):
+            em, _ = ink_mask(gray, ex, blk.get('erase_thresh', 0.08), blk.get('kernel', k))
+            rep |= cv2.dilate(em.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+        fills.append((rep, src))
+        total |= rep
+    for rect in layout.get('clear', []):
+        # page areas where every mark goes (stray strokes outside the text blocks:
+        # crossing-out lines, flourishes)
+        cm, _ = ink_mask(gray, rect, layout.get('thresh', 0.16), k, layout.get('paper_min', 0))
+        rep = cv2.dilate(cm.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=layout.get('grow', 1)) > 0
+        fills.append((rep, img))
+        total |= rep
+    dil = total.astype(np.uint8) * 255
+    sel = total
+    if layout.get('fill') == 'telea':
+        clean = cv2.inpaint(img, dil, 4, cv2.INPAINT_TELEA).astype(np.float32)
+    else:
+        clean = img.astype(np.float32)
+        kk = k + 2
+        for rep, src in fills:
+            closed = cv2.morphologyEx(src, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kk, kk)))
+            closed = cv2.GaussianBlur(closed.astype(np.float32), (0, 0), 1.2)
+            clean[rep] = closed[rep]
+    # the repaired strokes get the paper's own grain back: noise with the same fine-detail
+    # strength (relative to brightness) as the untouched paper next to them
+    noise = cv2.GaussianBlur(rng.normal(0, 1, gray.shape).astype(np.float32), (0, 0), 0.7)
+    noise /= max(float(noise.std()), 1e-6)
+    if 'grain' in layout:
+        amount = layout['grain']
+    else:
+        near = (cv2.dilate(dil, np.ones((9, 9), np.uint8)) > 0) & ~sel
+        hp = (gray - cv2.GaussianBlur(gray, (0, 0), 1.5)) / np.maximum(cv2.GaussianBlur(gray, (0, 0), 1.5), 1)
+        amount = float(np.std(hp[near])) if near.any() else 0.03
+    clean *= 1 + noise[..., None] * amount * sel[..., None]
+    out = clean
+    style = STYLE_DEFAULTS[layout.get('style', 'hand')]
+    for blk, slots, ink_bgr, fit in plans:
+        text = texts.get(blk['id'])
+        if not text:
+            continue
+        font_path = str(fonts_dir / blk.get('font', layout['font']))
+        colour = blk.get('ink') or layout.get('ink')
+        colour = np.array(colour[::-1], np.float32) if colour else (ink_bgr if ink_bgr is not None else np.array([30, 30, 30], np.float32))
+        x0, y0, x1, y1 = blk['rect']
+        if fit:
+            hh = blk.get('size', 12)
+            slots_use = [(fit[1] - hh / 2, fit[1] + hh / 2, x0, x1)]
+        elif 'step' in blk:
+            # lines at a fixed pitch from the top of the block (text set more loosely than
+            # the original lines, e.g. typed text where Chinese needs a larger size)
+            hh = blk.get('size', 12)
+            first = blk.get('first', y0 + hh / 2)
+            n = int((y1 - first - hh / 2) // blk['step']) + 1
+            slots_use = [(first + i * blk['step'] - hh / 2, first + i * blk['step'] + hh / 2,
+                          x0 + (blk.get('indent', 0) if i == 0 else 0), x1) for i in range(n)]
+        elif 'lines' in blk:
+            # centre y of each written line, as measured on the original; a line may also be
+            # [y, x_start] or [y, x_start, x_end]
+            hh = blk.get('size', 12)
+            slots_use = []
+            for ln in blk['lines']:
+                ln = ln if isinstance(ln, list) else [ln]
+                slots_use.append((ln[0] - hh / 2, ln[0] + hh / 2, ln[1] if len(ln) > 1 else x0,
+                                  ln[2] if len(ln) > 2 else x1))
+        elif 'y' in blk:
+            hh = blk.get('size', 12)
+            slots_use = [(blk['y'] - hh / 2, blk['y'] + hh / 2, x0, x1)]
+        elif blk.get('single') and blk.get('poly'):
+            pts = np.array(blk['poly'], np.float32)
+            cy = float(pts[:, 1].mean())
+            hh = blk.get('size', 12)
+            slots_use = [(cy - hh / 2, cy + hh / 2, float(pts[:, 0].min()) + 4, float(pts[:, 0].max()) - 4)]
+        elif blk.get('single') and slots:
+            slots_use = [(min(a for a, *_ in slots), max(b for _a, b, *_ in slots), x0, x1)]
+        elif not slots:
+            slots_use = [(y0, y1, x0, x1)]
+        else:
+            slots_use = slots
+            if blk.get('full_width', True):
+                slots_use = [(a, b, x0 + blk.get('indent', 0) if i == 0 else x0, x1) for i, (a, b, _c, _d) in enumerate(slots)]
+                if blk.get('keep_x'):
+                    slots_use = slots
+        heights = [b - a for a, b, _c, _d in slots_use]
+        lh = float(np.median(heights))
+        step = (float(np.median(np.diff([s[0] for s in slots_use]))) if len(slots_use) > 1 else lh * 1.4)
+        size = blk.get('size') or max(8, round(min(lh * blk.get('scale', layout.get('scale', 0.92)), step * 0.82)))
+        align = blk.get('align', 'left')
+        struck = set()
+        plain = ''
+        on = False
+        for part in text.split('~~'):
+            if on:
+                struck.update(range(len(plain), len(plain) + len(part)))
+            plain += part
+            on = not on
+        text = plain
+        while True:
+            font = ImageFont.truetype(font_path, size)
+            widths = [c1 - c0 for _a, _b, c0, c1 in slots_use]
+            lines = wrap_into(text, font, widths)
+            if len(lines) <= len(slots_use) or size <= 8:
+                break
+            size -= 1
+        if len(lines) > len(slots_use):
+            raise ValueError(f'{blk["id"]}: text does not fit ({len(lines)} lines for {len(slots_use)})')
+        # spread a short text over the block's lines from the top
+        layer = Image.new('L', (w, h), 0)
+        d = ImageDraw.Draw(layer)
+        asc, desc = font.getmetrics()
+        pos = 0
+        strokes = []
+        for i, line in enumerate(lines):
+            while pos < len(text) and text[pos] == '\n':
+                pos += 1
+            a, b, c0, c1 = slots_use[i]
+            cy = (a + b) / 2 + blk.get('dy', 0)
+            lw = font.getlength(line)
+            if align == 'center':
+                x = (c0 + c1) / 2 - lw / 2
+            elif align == 'right':
+                x = c1 - lw
+            elif align == 'justify' and i < len(lines) - 1 and len(line) > 1 and lw > 0.8 * (c1 - c0):
+                x = c0
+            else:
+                x = c0
+            extra = ((c1 - c0) - lw) / (len(line) - 1) if align == 'justify' and i < len(lines) - 1 \
+                and len(line) > 1 and lw > 0.8 * (c1 - c0) else 0
+            top = cy - (asc + desc) / 2 + (desc - asc * 0.12) * 0.5
+            run = None
+            for ch in line:
+                if pos in struck:
+                    run = run or [x]
+                    run_end = x + font.getlength(ch)
+                elif run:
+                    strokes.append((run[0], run_end, cy))
+                    run = None
+                pos += 1
+                wob = style['wobble'] * size * 0.06
+                dx = rng.normal(0, wob * 0.3) if wob else 0
+                dy = rng.normal(0, wob) if wob else 0
+                d.text((x + dx, top + dy), ch, font=font, fill=255 if style is not STYLE_DEFAULTS['type']
+                       else int(255 * rng.uniform(0.78, 1.0)))
+                x += font.getlength(ch) + extra
+            if run:
+                strokes.append((run[0], run_end, cy))
+            if blk.get('strike'):
+                strokes.append((x - lw, x, cy))
+        for sx0, sx1, sy in strokes:
+            # a quick pen line through the struck words: slightly slanted and uneven
+            pts = [(sx0 - 2, sy + rng.normal(0, 0.8))]
+            n = max(2, int((sx1 - sx0) / 25))
+            for j in range(1, n + 1):
+                pts.append((sx0 - 2 + (sx1 - sx0 + 4) * j / n, sy + rng.normal(0, 1.0) - 0.6 * j / n))
+            d.line(pts, fill=255, width=max(1, round(size / 11)), joint='curve')
+        if blk.get('bold', layout.get('bold', 0)):
+            from PIL import ImageFilter
+            layer = Image.blend(layer, layer.filter(ImageFilter.MaxFilter(3)), blk.get('bold', layout.get('bold')))
+        cov = np.asarray(layer, np.float32) / 255
+        angle = fit[2] if fit else blk.get('angle')
+        if angle:
+            cx, cy = (fit[0], fit[1]) if fit else ((x0 + x1) / 2, (y0 + y1) / 2)
+            M = cv2.getRotationMatrix2D((cx, cy), -angle, 1.0)
+            cov = cv2.warpAffine(cov, M, (w, h), flags=cv2.INTER_LINEAR)
+        cov = cv2.GaussianBlur(cov, (0, 0), style['blur'])
+        cov *= style['strength']
+        out = out * (1 - cov[..., None]) + colour[None, None, :] * cov[..., None]
+    for mark in layout.get('marks', []):
+        out = draw_mark(out, mark)
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def smooth(points, steps=12):
+    """Catmull-Rom curve through the points."""
+    pts = [points[0]] + list(points) + [points[-1]]
+    out = []
+    for i in range(1, len(pts) - 2):
+        p0, p1, p2, p3 = pts[i - 1], pts[i], pts[i + 1], pts[i + 2]
+        for t in [k / steps for k in range(steps)]:
+            t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2
+                                    + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3) for c in (0, 1)))
+    out.append(tuple(points[-1]))
+    return out
+
+
+def draw_mark(out, mark):
+    """A pen or pencil stroke drawn over the page again after the writing under it was
+    cleaned away (a crossing-out line, a scribble): {"pts": [[x, y], ...], "width": 1.4,
+    "ink": [r, g, b], "alpha": 0.8}."""
+    cv2, np = _np()
+    from PIL import Image, ImageDraw
+    h, w = out.shape[:2]
+    scale = 4
+    layer = Image.new('L', (w * scale, h * scale), 0)
+    d = ImageDraw.Draw(layer)
+    pts = [(x * scale, y * scale) for x, y in smooth(mark['pts'])]
+    d.line(pts, fill=255, width=max(1, round(mark.get('width', 1.4) * scale)), joint='curve')
+    cov = np.asarray(layer.resize((w, h), Image.LANCZOS), np.float32) / 255 * mark.get('alpha', 0.85)
+    cov = cv2.GaussianBlur(cov, (0, 0), 0.4)
+    ink = np.array(mark.get('ink', [30, 25, 20])[::-1], np.float32)
+    return out * (1 - cov[..., None]) + ink[None, None, :] * cov[..., None]

@@ -20,6 +20,16 @@ VENDOR_FONTS = {
     'OFL-LongCang.txt': (
         'https://github.com/google/fonts/raw/main/ofl/longcang/OFL.txt',
         '603546b7219a94bb59bf8294458194a5010119486354092b66a09a3fd61aeacc'),
+    # typewriter text on telegrams and typed letters in BG.zip (a Fangsong face, close to
+    # the Chinese printing types of the 1910s); the release ships the font in a zip archive,
+    # 'url#member' names the file inside it
+    'ZhuqueFangsong-Regular.ttf': (
+        'https://github.com/TrionesType/zhuque/releases/download/v0.212/ZhuqueFangsong-v0.212.zip'
+        '#ZhuqueFangsong-Regular.ttf',
+        '558c62730844fe54ba220146ed62f859d4e2880188d92d985f8921c6e3743bc4'),
+    'OFL-Zhuque.txt': (
+        'https://raw.githubusercontent.com/TrionesType/zhuque/main/LICENSE.txt',
+        '66cc01ad4df62fca6936431a426104cb32a52ce8da49de9a7d643e02d7659043'),
     'OFL.txt': (
         'https://github.com/google/fonts/raw/main/ofl/notosanssc/OFL.txt',
         '1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9'),

@@ -23,7 +23,7 @@ from tlecn import common  # noqa: E402
 from tlecn.text import display_width, is_wide  # noqa: E402
 import validate_catalog  # noqa: E402
 
-CATALOGS = ['ui', 'chapters', 'hints', 'tutorial', 'bio', 'credits', 'subtitles', 'images', 'voice']
+CATALOGS = ['ui', 'chapters', 'hints', 'tutorial', 'bio', 'credits', 'subtitles', 'images', 'voice', 'bgtext']
 LIMITS = {'hints': (2, 21), 'tutorial': (2, 22), 'subtitles': (2, 24), 'voice': (2, 24)}
 
 STYLE_EXCEPTIONS = {
@@ -49,8 +49,9 @@ def main(argv=None):
     args = ap.parse_args(argv)
     total_err = 0
     for name in CATALOGS:
-        if name == 'voice' and not (common.CATALOG_DIR / 'voice.json').exists():
-            print('voice: skipped (needs build/catalog/voice.json from tools/voice_catalog.py)')
+        made_by = {'voice': 'tools/voice_catalog.py', 'bgtext': 'tools/bgtext_catalog.py'}
+        if name in made_by and not (common.CATALOG_DIR / f'{name}.json').exists():
+            print(f'{name}: skipped (needs build/catalog/{name}.json from {made_by[name]})')
             continue
         cat = common.read_catalog(name)
         if cat is None:

@@ -6,8 +6,9 @@
 - SBE.zip: same entry names and order; non-English entries byte-identical; English
   subtitles keep cue count and timing; cue text equals the catalog target.
 - BG.zip (patched in place from the old central directory on): the patched archive's
-  bytes hash to the manifest value, every entry other than the ending pages is unchanged,
-  and each ending page keeps its 16-byte header and holds a 640x480 JPEG.
+  bytes hash to the manifest value, only the ending pages and the pages listed in
+  locales/zh-CN/bg-layout.json change, and each changed page keeps its 16-byte header and
+  holds a JPEG of the original size.
 - Fonts: every character of every built text exists in every built BMFont.
 - No-edit round trip: rebuilding XML with an empty mapping is byte-identical, and
   SBE parse -> build -> parse gives identical cues.
@@ -250,14 +251,14 @@ def check_bg(gdir, errors):
                 errors.append(f'{e["path"]}: entry names or order changed')
                 continue
             changed = [n for n in ni if (ni[n].CRC, ni[n].header_offset) != (oi[n].CRC, oi[n].header_offset)]
-            expect = {f'EN/{n}.BG' for n in bgimages.END_PAGES}
+            expect = bgimages.changed_entries()
             if not set(changed) <= expect:
                 errors.append(f'{e["path"]}: unexpected entries changed: {sorted(set(changed) - expect)[:5]}')
             from PIL import Image
             for n in changed:
                 new, old = zn.read(n), zo.read(n)
                 im = Image.open(io.BytesIO(new[16:]))
-                if new[:16] != old[:16] or im.size != (640, 480) or im.format != 'JPEG':
+                if new[:16] != old[:16] or im.size != Image.open(io.BytesIO(old[16:])).size or im.format != 'JPEG':
                     errors.append(f'{e["path"]}: {n} header or image size wrong')
         view.close()
     return len(tails)

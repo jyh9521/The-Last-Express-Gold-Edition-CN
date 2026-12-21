@@ -117,11 +117,45 @@ def journal_page(jpeg, text, font_path):
     return enc.tobytes()
 
 
-def build_pages(gdir, voice_targets):
-    """Returns {BG.zip entry name: new BG bytes}."""
+def layout_pages():
+    """The document pages of locales/zh-CN/bg-layout.json: {image name: page spec}."""
+    import json
+    path = common.LOCALE_DIR / 'bg-layout.json'
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding='utf-8'))['pages']
+
+
+def document_page(jpeg, spec, texts):
+    import cv2
+    import numpy as np
+    from . import pagetext
+    img = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+    out = pagetext.render(img, spec, texts, common.VENDOR_DIR / 'fonts', seed=spec.get('seed', 1))
+    ok, enc = cv2.imencode('.jpg', out, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    if not ok:
+        raise ValueError('JPEG encoding failed')
+    return enc.tobytes()
+
+
+def changed_entries():
+    """Every BG.zip entry the patch may replace."""
+    return {f'EN/{n}.BG' for n in END_PAGES} | {f'EN/{n}.BG' for n in layout_pages()}
+
+
+def build_pages(gdir, voice_targets, bg_targets=None):
+    """Returns {BG.zip entry name: new BG bytes}. bg_targets: {bg:<image>:<block>: text}."""
     font_path = str(common.VENDOR_DIR / 'fonts' / HAND_FONT)
     out = {}
+    bg_targets = bg_targets or {}
     with zipfile.ZipFile(gdir / BG_ZIP) as z:
+        for name, spec in sorted(layout_pages().items()):
+            texts = {b['id']: bg_targets.get(f'bg:{name}:{b["id"]}') for b in spec['blocks']}
+            if not any(texts.values()):
+                continue
+            entry = f'EN/{name}.BG'
+            data = z.read(entry)
+            out[entry] = data[:16] + document_page(data[16:], spec, texts)
         for name in END_PAGES:
             text = page_text(name, voice_targets)
             if not text:

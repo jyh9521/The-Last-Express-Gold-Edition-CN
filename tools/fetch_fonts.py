@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Download the OFL fonts used by the build into vendor/fonts/ and verify their hashes."""
 
+import io
 import sys
 import urllib.request
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -18,8 +20,13 @@ def main():
         p = out / name
         if not (p.is_file() and common.sha256_file(p) == digest):
             print(f'downloading {name}')
+            url, _, member = url.partition('#')
             with urllib.request.urlopen(url) as r:
-                p.write_bytes(r.read())
+                data = r.read()
+            if member:
+                with zipfile.ZipFile(io.BytesIO(data)) as z:
+                    data = z.read(member)
+            p.write_bytes(data)
         ok = common.sha256_file(p) == digest
         bad += not ok
         print(f"{'OK  ' if ok else 'BAD '} {name}")
