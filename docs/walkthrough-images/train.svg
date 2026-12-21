@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" font-family="Microsoft YaHei, sans-serif">
+  <rect width="1000" height="400" fill="#fbf7ee"/>
+  <text x="20" y="32" font-size="20" font-weight="bold" fill="#1f2d44">列车布局（左为车头，右为车尾）</text>
+  <!-- rail -->
+  <line x1="10" y1="226" x2="990" y2="226" stroke="#555" stroke-width="3"/>
+  <!-- locomotive -->
+  <g>
+    <rect x="15" y="120" width="95" height="100" rx="8" fill="#2b2b2b"/>
+    <rect x="25" y="95" width="20" height="30" fill="#2b2b2b"/>
+    <text x="62" y="178" font-size="16" fill="#fff" text-anchor="middle">机车</text>
+  </g>
+  <!-- baggage -->
+  <rect x="118" y="120" width="120" height="100" rx="6" fill="#6b5a43"/>
+  <text x="178" y="160" font-size="16" fill="#fff" text-anchor="middle">行李车</text>
+  <text x="178" y="182" font-size="12" fill="#f3e6c8" text-anchor="middle">列车长值守处</text>
+  <text x="178" y="200" font-size="12" fill="#f3e6c8" text-anchor="middle">马克斯的狗窝·板条箱</text>
+  <!-- restaurant -->
+  <rect x="246" y="120" width="150" height="100" rx="6" fill="#b8892b"/>
+  <text x="321" y="160" font-size="16" fill="#fff" text-anchor="middle">餐车</text>
+  <text x="321" y="182" font-size="12" fill="#fff8e6" text-anchor="middle">厨房 · 餐厅 · 吸烟车</text>
+  <text x="321" y="200" font-size="12" fill="#fff8e6" text-anchor="middle">尾部可摘钩（第六章）</text>
+  <!-- red car -->
+  <rect x="404" y="120" width="250" height="100" rx="6" fill="#8b1e1e"/>
+  <text x="529" y="142" font-size="16" fill="#fff" text-anchor="middle">红色卧车</text>
+  <g font-size="14" fill="#fff" text-anchor="middle">
+    <rect x="412" y="152" width="26" height="40" fill="#a83434"/><text x="425" y="177">A</text>
+    <rect x="442" y="152" width="26" height="40" fill="#a83434"/><text x="455" y="177">B</text>
+    <rect x="472" y="152" width="26" height="40" fill="#a83434"/><text x="485" y="177">C</text>
+    <rect x="502" y="152" width="26" height="40" fill="#a83434"/><text x="515" y="177">D</text>
+    <rect x="532" y="152" width="26" height="40" fill="#a83434"/><text x="545" y="177">E</text>
+    <rect x="562" y="152" width="26" height="40" fill="#a83434"/><text x="575" y="177">F</text>
+    <rect x="592" y="152" width="26" height="40" fill="#a83434"/><text x="605" y="177">G</text>
+    <rect x="622" y="152" width="26" height="40" fill="#a83434"/><text x="635" y="177">H</text>
+  </g>
+  <text x="635" y="212" font-size="11" fill="#ffd9a8" text-anchor="middle">炸弹</text>
+  <!-- green car -->
+  <rect x="662" y="120" width="210" height="100" rx="6" fill="#2f5d3a"/>
+  <text x="767" y="142" font-size="16" fill="#fff" text-anchor="middle">绿色卧车</text>
+  <g font-size="14" fill="#fff" text-anchor="middle">
+    <rect x="668" y="152" width="22" height="40" fill="#467a52"/><text x="679" y="177">8</text>
+    <rect x="693" y="152" width="22" height="40" fill="#467a52"/><text x="704" y="177">7</text>
+    <rect x="718" y="152" width="22" height="40" fill="#467a52"/><text x="729" y="177">6</text>
+    <rect x="743" y="152" width="22" height="40" fill="#467a52"/><text x="754" y="177">5</text>
+    <rect x="768" y="152" width="22" height="40" fill="#467a52"/><text x="779" y="177">4</text>
+    <rect x="793" y="152" width="22" height="40" fill="#467a52"/><text x="804" y="177">3</text>
+    <rect x="818" y="152" width="22" height="40" fill="#467a52"/><text x="829" y="177">2</text>
+    <rect x="843" y="152" width="22" height="40" fill="#d1a640"/><text x="854" y="177">1</text>
+  </g>
+  <!-- private car -->
+  <rect x="880" y="120" width="105" height="100" rx="6" fill="#1f2d44"/>
+  <text x="932" y="160" font-size="14" fill="#fff" text-anchor="middle">克洛诺斯的</text>
+  <text x="932" y="180" font-size="14" fill="#fff" text-anchor="middle">私人车厢</text>
+  <text x="932" y="202" font-size="11" fill="#c9d4e8" text-anchor="middle">会客厅·卧室</text>
+  <!-- boarding arrow -->
+  <path d="M876 90 L876 116" stroke="#1f2d44" stroke-width="2" marker-end="url(#a)"/>
+  <text x="876" y="82" font-size="12" fill="#1f2d44" text-anchor="middle">凯斯上车处·上车顶处</text>
+  <defs><marker id="a" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#1f2d44"/></marker></defs>
+  <!-- wheels -->
+  <g fill="#333">
+    <circle cx="40" cy="226" r="9"/><circle cx="85" cy="226" r="9"/>
+    <circle cx="140" cy="226" r="7"/><circle cx="216" cy="226" r="7"/>
+    <circle cx="270" cy="226" r="7"/><circle cx="372" cy="226" r="7"/>
+    <circle cx="428" cy="226" r="7"/><circle cx="630" cy="226" r="7"/>
+    <circle cx="686" cy="226" r="7"/><circle cx="848" cy="226" r="7"/>
+    <circle cx="900" cy="226" r="7"/><circle cx="965" cy="226" r="7"/>
+  </g>
+  <!-- legend -->
+  <g font-size="13" fill="#222">
+    <text x="20" y="268" font-weight="bold" fill="#8b1e1e">红色卧车</text>
+    <text x="20" y="290">A 奥博连斯基伯爵　　B 塔季扬娜（与 A 共用盥洗室，火鸟藏在这里）</text>
+    <text x="20" y="310">C、D 布塔雷尔一家　　E 索菲和丽贝卡（丽贝卡的日记）</text>
+    <text x="20" y="330">F 安娜·沃尔夫和马克斯（万能钥匙）　　G 米洛什和韦斯娜</text>
+    <text x="560" y="268" font-weight="bold" fill="#2f5d3a">绿色卧车</text>
+    <text x="560" y="290">1 泰勒·惠特尼（凯斯的包厢）</text>
+    <text x="560" y="310">2 阿列克谢·多尔尼科夫（雷管）</text>
+    <text x="560" y="330">3 奥古斯特·施密特（他的信）</text>
+    <text x="560" y="350">其余包厢：马哈茂德·马赫塔一行等</text>
+    <text x="20" y="380" fill="#666" font-size="12">示意图，不按比例；游戏内地图把行李车分为 1 号和 2 号</text>
+  </g>
+</svg>

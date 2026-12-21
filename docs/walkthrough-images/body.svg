@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" font-family="Microsoft YaHei, sans-serif">
+  <defs><marker id="a" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#444"/></marker></defs>
+  <rect width="1000" height="360" fill="#fbf7ee"/>
+  <text x="20" y="32" font-size="20" font-weight="bold" fill="#1f2d44">泰勒的尸体怎么处理</text>
+  <g font-size="14" text-anchor="middle">
+    <rect x="390" y="55" width="220" height="50" rx="8" fill="#1f2d44"/>
+    <text x="500" y="86" fill="#fff">1 号包厢发现泰勒遇害</text>
+
+    <rect x="80" y="150" width="300" height="50" rx="8" fill="#2f5d3a"/>
+    <text x="230" y="174" fill="#fff">立刻扔出窗外</text>
+    <text x="230" y="192" fill="#d6ecd9" font-size="12">成就“泰勒的短途旅行”</text>
+
+    <rect x="620" y="150" width="300" height="50" rx="8" fill="#8b1e1e"/>
+    <text x="770" y="174" fill="#fff">藏进折叠床</text>
+    <text x="770" y="192" fill="#f6d5d5" font-size="12">成就“藏起尸体”</text>
+
+    <rect x="80" y="250" width="300" height="70" rx="8" fill="#fff" stroke="#2f5d3a" stroke-width="2"/>
+    <text x="230" y="275" fill="#222">埃佩尔奈 21:16 宪兵上车查护照</text>
+    <text x="230" y="300" fill="#2f5d3a">爬出窗外挂着 / 躲进 A 号盥洗室</text>
+
+    <rect x="620" y="250" width="300" height="70" rx="8" fill="#fff" stroke="#8b1e1e" stroke-width="2"/>
+    <text x="770" y="275" fill="#222">列车员来铺床时在走廊拦住他</text>
+    <text x="770" y="300" fill="#8b1e1e">夜里再把尸体扔出窗外</text>
+  </g>
+  <path d="M450 105 L260 148" stroke="#444" stroke-width="2" fill="none" marker-end="url(#a)"/>
+  <path d="M550 105 L740 148" stroke="#444" stroke-width="2" fill="none" marker-end="url(#a)"/>
+  <path d="M230 200 L230 247" stroke="#444" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M770 200 L770 247" stroke="#444" stroke-width="2" marker-end="url(#a)"/>
+  <g font-size="13" fill="#444" text-anchor="middle">
+    <text x="500" y="230">两条路都别忘了：</text>
+    <text x="500" y="252">换上泰勒的外套</text>
+    <text x="500" y="274">别拉紧急制动阀</text>
+  </g>
+</svg>

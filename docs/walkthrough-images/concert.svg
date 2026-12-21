@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 420" font-family="Microsoft YaHei, sans-serif">
+  <defs>
+    <marker id="a" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#b8892b"/></marker>
+  </defs>
+  <rect width="1000" height="420" fill="#fbf7ee"/>
+  <text x="20" y="32" font-size="20" font-weight="bold" fill="#1f2d44">音乐会期间的两条路线</text>
+
+  <!-- Panel 1: passkey -->
+  <text x="20" y="66" font-size="15" font-weight="bold" fill="#8b1e1e">① 万能钥匙：E 号包厢 → 窗外 → F 号包厢</text>
+  <rect x="40" y="110" width="400" height="120" fill="#8b1e1e" rx="6"/>
+  <rect x="60" y="130" width="160" height="80" fill="#a83434"/>
+  <rect x="260" y="130" width="160" height="80" fill="#a83434"/>
+  <text x="140" y="165" font-size="16" fill="#fff" text-anchor="middle">E 号包厢</text>
+  <text x="140" y="188" font-size="12" fill="#f6d5d5" text-anchor="middle">索菲和丽贝卡</text>
+  <text x="340" y="165" font-size="16" fill="#fff" text-anchor="middle">F 号包厢</text>
+  <text x="340" y="188" font-size="12" fill="#f6d5d5" text-anchor="middle">安娜（已上锁）</text>
+  <rect x="180" y="112" width="30" height="14" fill="#cfe3ef"/>
+  <rect x="290" y="112" width="30" height="14" fill="#cfe3ef"/>
+  <path d="M195 112 C 210 80, 290 80, 305 110" stroke="#b8892b" stroke-width="3" fill="none" stroke-dasharray="7 5" marker-end="url(#a)"/>
+  <text x="250" y="76" font-size="12" fill="#6b5a43" text-anchor="middle">从窗户爬到隔壁</text>
+  <!-- jewelry box -->
+  <rect x="120" y="270" width="240" height="90" rx="10" fill="#b0b4ba" stroke="#666" stroke-width="2"/>
+  <text x="240" y="262" font-size="13" fill="#444" text-anchor="middle">首饰盒正面</text>
+  <circle cx="180" cy="315" r="14" fill="#c0262d"/>
+  <circle cx="240" cy="315" r="14" fill="#c0262d" stroke="#ffd34d" stroke-width="4"/>
+  <circle cx="300" cy="315" r="14" fill="#c0262d"/>
+  <text x="240" y="390" font-size="13" fill="#8b1e1e" text-anchor="middle">按中间那颗红宝石，暗格里是万能钥匙</text>
+
+  <!-- Panel 2: roof -->
+  <text x="520" y="66" font-size="15" font-weight="bold" fill="#1f2d44">② 偷黄金：车顶 → 天窗 → 克洛诺斯的卧室</text>
+  <rect x="520" y="180" width="160" height="110" rx="6" fill="#2f5d3a"/>
+  <text x="600" y="240" font-size="15" fill="#fff" text-anchor="middle">绿色卧车</text>
+  <rect x="720" y="180" width="250" height="110" rx="6" fill="#1f2d44"/>
+  <rect x="730" y="200" width="110" height="80" fill="#2c3f5e"/>
+  <rect x="850" y="200" width="110" height="80" fill="#2c3f5e"/>
+  <text x="785" y="235" font-size="13" fill="#fff" text-anchor="middle">卧室</text>
+  <text x="785" y="255" font-size="11" fill="#c9d4e8" text-anchor="middle">文件·暗柜</text>
+  <text x="905" y="235" font-size="13" fill="#fff" text-anchor="middle">会客厅</text>
+  <text x="905" y="255" font-size="11" fill="#c9d4e8" text-anchor="middle">正在演奏</text>
+  <rect x="760" y="172" width="50" height="10" fill="#c96fd1"/>
+  <text x="818" y="178" font-size="11" fill="#6b3a70">彩色玻璃天窗</text>
+  <!-- door + ladder -->
+  <rect x="690" y="200" width="22" height="70" fill="#d1a640"/>
+  <text x="701" y="312" font-size="12" fill="#444" text-anchor="middle">连接处外门</text>
+  <text x="701" y="328" font-size="12" fill="#444" text-anchor="middle">（用万能钥匙）</text>
+  <path d="M701 200 L701 140 L780 140 L785 168" stroke="#b8892b" stroke-width="3" fill="none" stroke-dasharray="7 5" marker-end="url(#a)"/>
+  <text x="745" y="130" font-size="12" fill="#6b5a43" text-anchor="middle">爬梯子上车顶</text>
+  <path d="M820 262 L870 262" stroke="#b8892b" stroke-width="3" fill="none" marker-end="url(#a)"/>
+  <g font-size="13" fill="#222">
+    <text x="520" y="360">1 用万能钥匙开外门，爬上车顶</text>
+    <text x="520" y="380">2 趁音乐声踢碎天窗，跳进卧室，读床头文件</text>
+    <text x="520" y="400">3 按画边的隐藏按钮取出公文箱，直接走进会客厅</text>
+  </g>
+</svg>

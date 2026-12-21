@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" font-family="Microsoft YaHei, sans-serif">
+  <defs><marker id="a" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#444"/></marker></defs>
+  <rect width="1000" height="330" fill="#fbf7ee"/>
+  <text x="20" y="32" font-size="20" font-weight="bold" fill="#1f2d44">拆除炸弹（红色卧车尾部，列车员座位处）</text>
+  <g font-size="14" text-anchor="middle">
+    <rect x="20" y="60" width="175" height="120" rx="10" fill="#fff" stroke="#1f2d44" stroke-width="2"/>
+    <text x="107" y="90" font-size="26" fill="#1f2d44">1</text>
+    <text x="107" y="122" fill="#222">打开墙上的面板</text>
+    <text x="107" y="145" fill="#666" font-size="12">先确认周围没人</text>
+
+    <rect x="215" y="60" width="175" height="120" rx="10" fill="#fff" stroke="#b8892b" stroke-width="2"/>
+    <text x="302" y="90" font-size="26" fill="#b8892b">2</text>
+    <text x="302" y="122" fill="#222">用火柴把电线</text>
+    <text x="302" y="145" fill="#222">熔在一起</text>
+
+    <rect x="410" y="60" width="175" height="120" rx="10" fill="#fff" stroke="#1f2d44" stroke-width="2"/>
+    <text x="497" y="90" font-size="26" fill="#1f2d44">3</text>
+    <text x="497" y="122" fill="#222">把盒子转到背面</text>
+
+    <rect x="605" y="60" width="175" height="120" rx="10" fill="#fff" stroke="#1f2d44" stroke-width="2"/>
+    <text x="692" y="90" font-size="26" fill="#1f2d44">4</text>
+    <text x="692" y="122" fill="#222">卸下铰链螺丝</text>
+    <text x="692" y="145" fill="#222">打开盒子</text>
+
+    <rect x="800" y="60" width="180" height="120" rx="10" fill="#fff" stroke="#2f5d3a" stroke-width="3"/>
+    <text x="890" y="90" font-size="26" fill="#2f5d3a">5</text>
+    <text x="890" y="122" fill="#222">把纸质电报塞进</text>
+    <text x="890" y="145" fill="#222">两个触点之间</text>
+  </g>
+  <g stroke="#444" stroke-width="2">
+    <path d="M195 120 L213 120" marker-end="url(#a)"/>
+    <path d="M390 120 L408 120" marker-end="url(#a)"/>
+    <path d="M585 120 L603 120" marker-end="url(#a)"/>
+    <path d="M780 120 L798 120" marker-end="url(#a)"/>
+  </g>
+  <rect x="20" y="210" width="960" height="95" rx="10" fill="#f6dede" stroke="#8b1e1e"/>
+  <text x="40" y="240" font-size="15" font-weight="bold" fill="#8b1e1e">会直接引爆的做法</text>
+  <g font-size="14" fill="#5a1414">
+    <text x="40" y="266">✕ 直接扯断电线（电路一断就爆炸）　　✕ 从正面打开盒子　　✕ 用手去碰炸弹</text>
+    <text x="40" y="290">✕ 先去吸烟车找阿博特、把雷管交给他</text>
+  </g>
+</svg>
