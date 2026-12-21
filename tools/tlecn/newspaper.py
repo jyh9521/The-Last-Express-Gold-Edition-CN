@@ -381,8 +381,36 @@ def _normconv(src, w, steps):
     return out
 
 
+def _paper_level(f, inside, win=12, step=4, q=80):
+    """The paper under dense small type: in any window a little wider than a line of it
+    most pixels are paper, so a high percentile of the brightness is the paper's (the
+    colour is that of the pixels near it), interpolated smoothly between windows."""
+    import cv2
+    import numpy as np
+    h, w = f.shape[:2]
+    g = f.mean(2)
+    ys = list(range(0, max(h - win, 0) + 1, step))
+    xs = list(range(0, max(w - win, 0) + 1, step))
+    grid = np.zeros((len(ys), len(xs), 3), np.float32)
+    for i, y in enumerate(ys):
+        for j, x in enumerate(xs):
+            pg = g[y:y + win, x:x + win].ravel()
+            pf = f[y:y + win, x:x + win].reshape(-1, 3)
+            t = np.percentile(pg, q)
+            sel = np.abs(pg - t) <= max(4.0, 0.04 * t)
+            grid[i, j] = pf[sel].mean(0) if sel.any() else pf.mean(0)
+    up = cv2.resize(grid, (len(xs) * step, len(ys) * step), interpolation=cv2.INTER_LINEAR)
+    out = np.zeros_like(f)
+    off = win // 2 - step // 2
+    out[off:off + up.shape[0], off:off + up.shape[1]] = up[:h - off, :w - off]
+    # fill the borders by edge replication and smooth the steps of the grid
+    out = cv2.copyMakeBorder(out[off:off + up.shape[0], off:off + up.shape[1]], off, max(h - off - up.shape[0], 0),
+                             off, max(w - off - up.shape[1], 0), cv2.BORDER_REPLICATE)[:h, :w]
+    return cv2.GaussianBlur(out, (0, 0), 3)
+
+
 def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=5, seed=1, paper='close', grow=5,
-          force=None, vrules=False):
+          force=None, vrules=False, whole=False):
     """The image with every printed mark inside `rects` replaced by paper (ruled lines kept).
     Newsprint is plain paper under smooth light (the view's vignette, a fold's shadow):
     the light is averaged from the clean paper round the print (twice: the first guess
@@ -445,6 +473,11 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
         near = _normconv(f, pw, ((10, 0), (5, 0.15), (2.5, 0.3)))
         fz = cv2.GaussianBlur(force.astype(np.float32), (0, 0), 2)[..., None]
         est = near * fz + est * (1 - fz)
+    if whole:
+        # a far view: the type is small and dense, and patching letter by letter leaves a
+        # mosaic of repaired and untouched paper that shows as blotches; the whole column
+        # is laid afresh from its own paper (the pixels clear of the print), smoothly
+        est = _paper_level(f, inside)
     # grown round the print step by step, never through a rule: grown across a column rule
     # the repair spills the shadowed paper of the next column onto this one as grey smudges
     rep = ink.astype(np.uint8)
@@ -452,6 +485,8 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
     for _ in range(grow):
         rep = cv2.dilate(rep, np.ones((3, 3), np.uint8)) & wall
     rep = (rep > 0) & inside & ~rules
+    if whole:
+        rep = inside & ~(cv2.dilate(rules.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
     for x0, y0, x1, y1 in keep_rects:
         rep[max(0, int(y0)):max(0, int(y1)), max(0, int(x0)):max(0, int(x1))] = False
     if force.any():
@@ -626,7 +661,7 @@ def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None)
     vkeep = paper.get('view_keep', {}).get(name, [])
     force = force_mask(img, paper, lambda x, y: tuple(M @ np.array([x, y, 1.0])))
     clean = erase(img, column_rects(vp, 0, w, h, pad=2), keep + vkeep, thresh=paper.get('view_thresh', 0.1), kernel=21,
-                  rule_len=0, paper='median', grow=2, force=force)
+                  rule_len=0, paper='median', grow=2, force=force, whole=paper.get('view_whole', True))
     return lay_ink(clean, part, ink, paper.get('view_blur', 0.25), paper.get('strength', 1.0), paper.get('view_gamma', 0.7),
                    paper.get('view_sharpen', 0.5))
 
