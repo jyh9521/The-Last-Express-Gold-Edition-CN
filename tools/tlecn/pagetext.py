@@ -171,8 +171,9 @@ def wrap_into(text, font, widths):
     return lines
 
 
-def render(img, layout, texts, fonts_dir, seed=1):
-    """img: BGR uint8 array. layout: page spec. texts: {block id: Chinese text}."""
+def render(img, layout, texts, fonts_dir, seed=1, plates=None):
+    """img: BGR uint8 array. layout: page spec. texts: {block id: Chinese text}.
+    plates: the other images named by the page's `plate` key (same paper, other writing)."""
     cv2, np = _np()
     from PIL import Image, ImageDraw, ImageFont
     rng = np.random.default_rng(seed)
@@ -349,9 +350,23 @@ def render(img, layout, texts, fonts_dir, seed=1):
         else:
             amount = 0.03
         amount = min(amount, 0.04)
+    if plates:
+        # other renders of the same page (Rebecca's journal: one paper texture, a different
+        # entry on each): where they have no writing they show the very paper under this
+        # page's strokes, embossed weave and all, so that paper is put back as it was
+        plate, ok = clean_plate(img, plates)
+        use = sel & ok
+        if use.any():
+            kp = keep * ok
+            num = cv2.GaussianBlur(f32 * kp[..., None], (0, 0), 6)
+            den = cv2.GaussianBlur(plate * kp[..., None], (0, 0), 6)
+            ratio = np.clip(num / np.maximum(den, 1), 0.6, 1.6)
+            clean = np.where(use[..., None], plate * ratio, clean)
+            sel = sel & ~use
     clean *= 1 + noise[..., None] * amount * sel[..., None]
     out = clean
-    style = STYLE_DEFAULTS[layout.get('style', 'hand')]
+    style = dict(STYLE_DEFAULTS[layout.get('style', 'hand')])
+    style.update({k: layout[k] for k in ('blur', 'strength') if k in layout})
     for blk, slots, ink_bgr, fit in plans:
         text = texts.get(blk['id'])
         if not text:
@@ -433,21 +448,28 @@ def render(img, layout, texts, fonts_dir, seed=1):
                 pitch = pitch_set or size * blk.get('lead', 1.35)
                 lines, slots_use = [], []
                 yc = y0 + size / 2 + blk.get('top', 0)
+                paras = blk.get('paras', [])    # per paragraph [indent px, empty lines before]
                 for pi, para in enumerate(text.split('\n')):
-                    if pi and blk.get('para_gap'):
-                        yc += pitch * blk['para_gap']
-                    ind = blk.get('indent', 0) if pi == 0 else blk.get('para_indent', blk.get('indent', 0))
-                    for j, ln in enumerate(wrap_into(para, font, [x1 - x0 - ind, x1 - x0]) or ['']):
+                    if pi < len(paras):
+                        yc += pitch * paras[pi][1]
+                        ind = paras[pi][0]
+                    else:
+                        if pi and blk.get('para_gap'):
+                            yc += pitch * blk['para_gap']
+                        ind = blk.get('indent', 0) if pi == 0 else blk.get('para_indent', blk.get('indent', 0))
+                    tw = blk.get('wrap_w', x1 - x0)     # text width, when the rect reaches wider to erase
+                    for j, ln in enumerate(wrap_into(para, font, [tw - ind, tw]) or ['']):
                         lines.append(ln)
                         sx = x0 + (ind if j == 0 else 0)
                         slots_use.append((yc - size / 2, yc + size / 2, sx, x1))
                         yc += pitch
-                if yc - pitch + size / 2 <= y1 or size <= 8:
+                yb = y1 - blk.get('bottom', 0)     # the foot of the text (the rect also
+                if yc - pitch + size / 2 <= yb or size <= 8:    # covers descenders to erase)
                     if blk.get('vfill') and pitch_set is None and len(lines) > 1:
                         # a book page: open the line pitch so the last line sits on the
                         # bottom of the block, as the original page is filled to the foot
                         used = (yc - pitch) - (y0 + size / 2 + blk.get('top', 0))
-                        pitch_set = pitch * (y1 - size / 2 - (y0 + size / 2 + blk.get('top', 0))) / max(used, 1)
+                        pitch_set = pitch * (yb - size / 2 - (y0 + size / 2 + blk.get('top', 0))) / max(used, 1)
                         continue
                     break
                 size -= 1
@@ -496,7 +518,7 @@ def render(img, layout, texts, fonts_dir, seed=1):
                 wob = style['wobble'] * size * 0.06
                 dx = rng.normal(0, wob * 0.3) if wob else 0
                 dy = rng.normal(0, wob) if wob else 0
-                fill = 255 if style is not STYLE_DEFAULTS['type'] else int(255 * rng.uniform(0.78, 1.0))
+                fill = 255 if layout.get('style', 'hand') != 'type' else int(255 * rng.uniform(0.78, 1.0))
                 if ch in ' \u3000' or ch in covered(font_path):
                     d.text((x + dx, top + dy), ch, font=font, fill=fill)
                 elif ch == '\u00b7':
@@ -601,7 +623,7 @@ def _resample(poly, n):
 
 
 WARP_SCALE = 2
-WARP_KEYS = ('size', 'indent', 'para_indent', 'top', 'dy')  # lengths scaled with the sheet
+WARP_KEYS = ('size', 'indent', 'para_indent', 'top', 'bottom', 'dy', 'wrap_w')  # lengths scaled with the sheet
 
 
 def warped_text(layout, blk, text, fonts_dir, shape, seed, strips=32):
@@ -642,6 +664,55 @@ def warped_text(layout, blk, text, fonts_dir, shape, seed, strips=32):
     return cov
 
 
+def clean_plate(img, refs):
+    """The paper of `img` without writing, from other images of the same paper: each is
+    aligned to `img` (phase correlation of the paper's fine texture, writing left out),
+    its writing is masked, and the per-pixel median of what is left is taken. Returns the
+    plate (float BGR) and where it is known."""
+    cv2, np = _np()
+
+    def ink(g):
+        bg = cv2.morphologyEx(g, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+        return cv2.dilate((g < bg * 0.6).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+
+    def texture(g, m):
+        t = g - cv2.GaussianBlur(g, (0, 0), 2)
+        t[m] = 0
+        return t
+    g0 = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    t0 = texture(g0, ink(g0))
+    h, w = g0.shape
+    R = 16
+    tpl = t0[h // 4:3 * h // 4, w // 4:3 * w // 4]
+    stack = []
+    for ref in refs:
+        g = cv2.cvtColor(ref, cv2.COLOR_BGR2GRAY).astype(np.float32)
+        m = ink(g)
+        # the offset (whole pixels) of this render's page against ours: best match of the
+        # middle of our paper texture within +-R pixels
+        area = texture(g, m)[h // 4 - R:3 * h // 4 + R, w // 4 - R:3 * w // 4 + R]
+        res = cv2.matchTemplate(area, tpl, cv2.TM_CCOEFF_NORMED)
+        _, best, _, (bx, by) = cv2.minMaxLoc(res)
+        if best < 0.5:
+            continue        # not the same paper texture (rendered another way)
+        dx, dy = bx - R, by - R
+        M = np.float32([[1, 0, -dx], [0, 1, -dy]])
+        r = cv2.warpAffine(ref.astype(np.float32), M, g0.shape[::-1], borderValue=(-1, -1, -1))
+        mm = cv2.warpAffine(m.astype(np.uint8), M, g0.shape[::-1], borderValue=1) > 0
+        r[mm | (r[..., 0] < 0)] = np.nan
+        stack.append(r)
+    if not stack:
+        return None, np.zeros((h, w), bool)
+    stack = np.stack(stack)
+    with np.errstate(all='ignore'):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            plate = np.nanmedian(stack, 0)
+    ok = ~np.isnan(plate).any(2)
+    return np.nan_to_num(plate), ok
+
+
 def sheet_text(blk, other, fonts_dir, shape, seed):
     """Another page's document seen in this picture (lying in a box, at an angle): its
     Chinese is set exactly as on that page, on a blank sheet of that page's size, and
@@ -651,7 +722,7 @@ def sheet_text(blk, other, fonts_dir, shape, seed):
     lay = other['layout']
     size = blk.get('sheet', [476, 476])
     s = WARP_SCALE
-    flat_layout = {k: v for k, v in lay.items() if k not in ('clear', 'marks', 'paper_min', 'fill')}
+    flat_layout = {k: v for k, v in lay.items() if k not in ('clear', 'marks', 'paper_min', 'fill', 'plate')}
     blocks = []
     for b in lay['blocks']:
         if blk.get('only') and b['id'] not in blk['only']:
@@ -665,6 +736,8 @@ def sheet_text(blk, other, fonts_dir, shape, seed):
                 b[key] = [v * s for v in b[key]]
         if 'lines' in b:
             b['lines'] = [[v * s for v in ln] for ln in b['lines']]
+        if 'paras' in b:
+            b['paras'] = [[ind * s, gap] for ind, gap in b['paras']]
         blocks.append(b)
     flat_layout.update(blocks=blocks, ink=[0, 0, 0], grain=0)
     flat = render(np.full((size[1] * s, size[0] * s, 3), 255, np.uint8), flat_layout, other['texts'], fonts_dir, seed)
@@ -678,7 +751,27 @@ def sheet_text(blk, other, fonts_dir, shape, seed):
     scale = float(np.sqrt(abs(np.linalg.det(H[:2, :2]))))
     if scale < 1:
         cov_flat = cv2.GaussianBlur(cov_flat, (0, 0), 0.45 / scale)
-    cov = cv2.warpPerspective(cov_flat, H, (w, h), flags=cv2.INTER_LINEAR)
+    if blk.get('pts'):
+        # a curved sheet (a book falling open): the homography plus a smooth correction
+        # from matched points [x, y on that page, x, y here], spread by Gaussian weights
+        Hp = np.array(blk['H'], np.float64).reshape(3, 3)
+        Hi = np.linalg.inv(Hp)
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        grid = cv2.perspectiveTransform(np.dstack([xx, yy]).reshape(-1, 1, 2), Hi).reshape(h, w, 2)
+        pts = np.array(blk['pts'], np.float32)
+        base = cv2.perspectiveTransform(pts[:, None, 2:4], Hi).reshape(-1, 2)
+        resid = pts[:, :2] - base
+        sg = blk.get('pts_sigma', 30)
+        num = np.zeros((h, w, 2), np.float32)
+        den = np.zeros((h, w), np.float32)
+        for (px, py), r in zip(pts[:, 2:4], resid):
+            wgt = np.exp(-((xx - px) ** 2 + (yy - py) ** 2) / (2 * sg * sg))
+            num += wgt[..., None] * r
+            den += wgt
+        grid += num / (den[..., None] + 1e-3)
+        cov = cv2.remap(cov_flat, grid[..., 0] * s, grid[..., 1] * s, cv2.INTER_LINEAR, borderValue=0)
+    else:
+        cov = cv2.warpPerspective(cov_flat, H, (w, h), flags=cv2.INTER_LINEAR)
     cov *= blk.get('strength', 1.0)
     if blk.get('clip'):
         m = np.zeros((h, w), np.uint8)

@@ -140,12 +140,13 @@ def page_texts(name, spec, targets, pages):
     return texts
 
 
-def document_page(jpeg, spec, texts):
+def document_page(jpeg, spec, texts, plates=()):
     import cv2
     import numpy as np
     from . import pagetext
     img = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
-    out = pagetext.render(img, spec, texts, common.VENDOR_DIR / 'fonts', seed=spec.get('seed', 1))
+    refs = [cv2.imdecode(np.frombuffer(p, np.uint8), cv2.IMREAD_COLOR) for p in plates]
+    out = pagetext.render(img, spec, texts, common.VENDOR_DIR / 'fonts', seed=spec.get('seed', 1), plates=refs)
     ok, enc = cv2.imencode('.jpg', out, [cv2.IMWRITE_JPEG_QUALITY, 92])
     if not ok:
         raise ValueError('JPEG encoding failed')
@@ -170,7 +171,8 @@ def build_pages(gdir, voice_targets, bg_targets=None):
                 continue
             entry = f'EN/{name}.BG'
             data = z.read(entry)
-            out[entry] = data[:16] + document_page(data[16:], spec, texts)
+            plates = [z.read(f'EN/{p}.BG')[16:] for p in spec.get('plate', []) if p != name]
+            out[entry] = data[:16] + document_page(data[16:], spec, texts, plates)
         for name in END_PAGES:
             text = page_text(name, voice_targets)
             if not text:
