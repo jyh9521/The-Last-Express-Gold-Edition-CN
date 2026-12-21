@@ -397,6 +397,8 @@ def out_dir(comp, zc, end, towards):
         return None
     pts = np.stack([xx[sel], yy[sel]], 1).astype(np.float32)
     _u, sv, vt = np.linalg.svd(pts - pts.mean(0), full_matrices=False)
+    if sv[0] < 2.2 * max(sv[1], 0.5):
+        return None             # a blob there (an arrowhead, a town's circle), not a line
     d = vt[0]
     return d if float(d @ towards) >= 0 else -d
 
@@ -527,7 +529,8 @@ def _line_paths(dark, zone, big=None):
                 # the lettering, follows letters
                 thin = not inside or not outside or np.median(inside) <= 1.3 * np.median(outside) + 0.3
                 if along <= 6 and thin and not bigz:
-                    found.append((pxy + np.array([x0, y0], np.float32), width))
+                    # (the printed line itself runs here: it is kept, not drawn again)
+                    found.append((pxy + np.array([x0, y0], np.float32), width, True))
                     continue
                 # otherwise the road is carried across as a smooth curve leaving each end in
                 # its own direction, when both ends come in heading for each other (two
@@ -536,15 +539,22 @@ def _line_paths(dark, zone, big=None):
                 if ta is None or tb is None:
                     continue
                 u = (pb - pa) / L
-                # (a road under a name may turn a corner there: along a name only an end
-                # pointing away is refused)
-                lim = -0.2 if along > 6 else 0.45
-                if float(ta @ u) < lim or float(tb @ -u) < lim:
+                # (only a road that goes straight on across the name: two ends that meet at
+                # an angle are as often two roads that end at a town under the name, and a
+                # curve drawn between them is a road the map never had)
+                # (a small name lying along its road: the road bends gently under it)
+                lim, lim2 = (0.85, 0.75) if bigz else (0.5, 0.2)
+                if float(ta @ u) < lim or float(tb @ -u) < lim or float(ta @ -tb) < lim2:
+                    # under a small name roads meet at the town at an angle: where the
+                    # print itself leads nearly straight from one to the other, the road
+                    # goes along that way (smoothed past the letters it brushes)
+                    if not bigz and along <= 6 and length <= 1.35 * chord + 3:
+                        found.append((pxy + np.array([x0, y0], np.float32), width, False))
                     continue
                 t = np.linspace(0, 1, max(8, int(L)))[:, None]
                 p1, p2 = pa + ta * L / 3, pb + tb * L / 3
                 bz = ((1 - t) ** 3) * pa + 3 * ((1 - t) ** 2) * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * pb
-                found.append((bz + np.array([x0, y0], np.float32), width))
+                found.append((bz + np.array([x0, y0], np.float32), width, False))
     return found
 
 
@@ -571,18 +581,24 @@ def clear_strokes(out, orig, zone, big=None, seed=5):
     # behind, it shows as a pale box where the word was)
     # (the paper level to compare with: the paper well clear of any print)
     near_print = cv2.dilate((dk > 0.1).astype(np.uint8), np.ones((11, 11), np.uint8)) > 0
-    pl = _normconv(g, (~near_print).astype(np.float32), ((24, 0), (12, 0.05)))
-    fringe = ((g > pl + 3) & (pl > 100) & zone_d
+    # (close round: in the view's vignette the paper darkens fast, and a level from far off
+    # took the lit side of a name for fringe and the repair there came out as pale blocks)
+    pl = _normconv(g, (~near_print).astype(np.float32), ((20, 0), (10, 0.02), (5, 0.05)))
+    fringe = ((g > pl * 1.025 + 1) & (pl > 100) & zone_d
               & (cv2.dilate(stroke.astype(np.uint8), np.ones((11, 11), np.uint8)) > 0))
     hole |= fringe
     paths = _line_paths(dk > 0.08, zone, big)
-    paper = ~(cv2.dilate((dk > 0.06).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & ~hole & ~((g > pl + 3) & (pl > 100))
-    near = _normconv(f, paper.astype(np.float32), ((8, 0), (4, 0.1), (2, 0.3)))
+    paper = ~(cv2.dilate((dk > 0.06).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & ~hole & ~((g > pl * 1.025 + 1) & (pl > 100))
+    # relative to the paper level here (the closing): in the view's vignette the paper
+    # goes from dark to light within a word, and an average of the paper round it came
+    # out too dark on one side and too light on the other, in blocks
+    lt3 = lt[..., None]
+    near = _normconv(f / lt3, paper.astype(np.float32), ((8, 0), (4, 0.1), (2, 0.3))) * lt3
     # where no clean paper lies near (a name squeezed against the map's frame), the
     # paper under the strokes: a closing of the image a little wider than a stroke
-    ell = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
-    fb = cv2.GaussianBlur(np.dstack([cv2.morphologyEx(np.clip(f[..., k], 0, 255).astype(np.uint8), cv2.MORPH_CLOSE, ell)
-                                     for k in range(3)]).astype(np.float32), (0, 0), 2)
+    # (the mean of what is not print, rather than a closing: a closing takes the brightest
+    # grain and showed as a pale patch)
+    fb = _normconv(f / lt3, (~(dk > 0.06) & ~stroke).astype(np.float32), ((16, 0), (8, 0.02), (4, 0.05))) * lt3
     sup = np.clip(cv2.GaussianBlur(paper.astype(np.float32), (0, 0), 8) / 0.05, 0, 1)[..., None]
     near = near * sup + fb * (1 - sup)
     # the grain: as strong, relative to brightness, as on the paper round the labels
@@ -604,7 +620,13 @@ def clear_strokes(out, orig, zone, big=None, seed=5):
     cov = np.zeros((h * S, w * S), np.uint8)
     inks = []
     todo = []
-    for pts, width in paths:
+    keep_line = np.zeros(g.shape, np.uint8)
+    for pts, width, printed in paths:
+        if printed:
+            # the line's own print along the path, in its own width, put back as scanned
+            cv2.polylines(keep_line, [np.round(pts).astype(np.int32)], False, 1,
+                          thickness=max(1, int(round(width)) + 1), lineType=cv2.LINE_8)
+            continue
         d = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
         if d[-1] < 3:
             continue
@@ -656,21 +678,23 @@ def clear_strokes(out, orig, zone, big=None, seed=5):
         for P, wd in todo:
             cv2.polylines(cov, [np.round((P + 0.5) * S - 0.5).astype(np.int32)], False, 255,
                           thickness=max(1, int(round(0.85 * float(np.clip(wd, 0.8, cap)) * S))), lineType=cv2.LINE_AA)
-    done = np.zeros(g.shape, bool)
+    kl = (keep_line > 0) & hole & (dk > 0.04)
+    res[kl] = f[kl]
+    done = cv2.dilate(kl.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
     if inks:
         # as soft as the printed lines (the scan blurred them a little)
-        c = cv2.GaussianBlur(cv2.resize(cov.astype(np.float32) / 255, (w, h), interpolation=cv2.INTER_AREA), (0, 0), 0.6)
+        c = cv2.GaussianBlur(cv2.resize(cov.astype(np.float32) / 255, (w, h), interpolation=cv2.INTER_AREA), (0, 0), 0.4)
         c *= (cv2.dilate(hole.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
         ink = np.median(np.array(inks), 0)
         res = res * (1 - c[..., None]) + np.minimum(res, ink[None, None]) * c[..., None]
-        done = cv2.dilate((c > 0.3).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+        done |= cv2.dilate((c > 0.3).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
     # a line still ending at the cleared area (its way through was lost in the letters) is
     # joined to the end across from it that heads back at it
     res = reconnect_lines(np.clip(res, 0, 255), orig, hole, done=done)
     return np.clip(res, 0, 255).astype(out.dtype), hole
 
 
-def reconnect_lines(out, orig, hole, max_gap=60, max_angle=35, done=None):
+def reconnect_lines(out, orig, hole, max_gap=60, max_angle=35, done=None, extend=False):
     """Roads and rivers that ran through a cleared map label are drawn on again across
     the gap. Each line that reaches the edge of the cleared area is found there (its end,
     its direction from the few pixels outside, its width and ink); two ends that point at
@@ -710,7 +734,7 @@ def reconnect_lines(out, orig, hole, max_gap=60, max_angle=35, done=None):
         pts = np.stack([xx + x0, yy + y0], 1).astype(np.float32)
         c = pts.mean(0)
         _u, sv, vt = np.linalg.svd(pts - c, full_matrices=False)
-        if sv[0] < 1.6 * max(sv[1], 0.5):      # a blob (a town's circle, a letter), not a line
+        if sv[0] < 2.2 * max(sv[1], 0.5):      # a blob (a town's circle, an arrowhead, a letter), not a line
             continue
         d = vt[0]
 
@@ -767,6 +791,54 @@ def reconnect_lines(out, orig, hole, max_gap=60, max_angle=35, done=None):
         cv2.polylines(cov, [np.round((curve + 0.5) * S - 0.5).astype(np.int32)], False, 255,
                       thickness=max(1, int(round((wi + wj) / 2 * S))), lineType=cv2.LINE_AA)
         inks.append((ki + kj) / 2)
+    # roads that end at a town under the name meet there at an angle: two ends whose
+    # lines, carried on straight, cross a little way into the cleared name are carried to
+    # that crossing; an end still left goes straight on until it meets a line (the town's
+    # other road, its circle), when that is near
+    rest = [k for k in range(len(ends)) if k not in used]
+    segs = []
+    for a_ in range(len(rest)):
+        for b_ in range(a_ + 1, len(rest)):
+            i, j = rest[a_], rest[b_]
+            if i in used or j in used or ends[i][4] != ends[j][4]:
+                continue
+            pi, di = ends[i][0], ends[i][1]
+            pj, dj = ends[j][0], ends[j][1]
+            den = float(di[0] * dj[1] - di[1] * dj[0])
+            if abs(den) < 0.35:         # nearly parallel: no crossing to meet at
+                continue
+            v = pj - pi
+            ti = float(v[0] * dj[1] - v[1] * dj[0]) / den
+            tj = float(v[0] * di[1] - v[1] * di[0]) / den
+            if not (2 < ti < 22 and 2 < tj < 22):
+                continue
+            x = pi + di * ti
+            if not hole[int(np.clip(x[1], 0, h - 1)), int(np.clip(x[0], 0, w - 1))]:
+                continue
+            used |= {i, j}
+            segs += [(pi, x, ends[i][2], ends[i][3]), (pj, x, ends[j][2], ends[j][3])]
+    cur = out.astype(np.float32).mean(2)
+    for k in ([] if not extend else range(len(ends))):
+        if k in used:
+            continue
+        pk, dk_, wk, kk, _ = ends[k]
+        for t_ in np.arange(2, 26, 0.5):
+            q = pk + dk_ * t_
+            qx, qy = int(round(float(q[0]))), int(round(float(q[1])))
+            if not (0 <= qx < w and 0 <= qy < h):
+                break
+            if not hole[qy, qx] and t_ > 3:
+                # out of the cleared name: a line here is what it was heading for
+                if (light[qy, qx] - cur[qy, qx]) / max(light[qy, qx], 4) > 0.3:
+                    segs.append((pk, q, wk, kk))
+                break
+            if hole[qy, qx] and (light[qy, qx] - cur[qy, qx]) / max(light[qy, qx], 4) > 0.3 and t_ > 3:
+                segs.append((pk, q, wk, kk))       # a line drawn back across the name
+                break
+    for p0, p1, wd, kk in segs:
+        cv2.line(cov, tuple(np.round((p0 + 0.5) * S - 0.5).astype(int)), tuple(np.round((p1 + 0.5) * S - 0.5).astype(int)),
+                 255, thickness=max(1, int(round(wd * S))), lineType=cv2.LINE_AA)
+        inks.append(kk)
     if not inks:
         return out
     c = cv2.resize(cov.astype(np.float32) / 255, (w, h), interpolation=cv2.INTER_AREA)
