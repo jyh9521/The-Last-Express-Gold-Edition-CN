@@ -480,13 +480,17 @@ def erase_solid(img, rects, thresh=0.15, grow=2, seed=3, keep_rules=False):
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
-def lay_ink(clean, cov, ink, blur=0.35, strength=0.95, gamma=1.0):
+def lay_ink(clean, cov, ink, blur=0.35, strength=0.95, gamma=1.0, sharpen=0.0):
     """Darken the repaired image by the coverage, towards the ink colour, scaled by the
-    paper's own light (the vignette of the view darkens the ink too)."""
+    paper's own light (the vignette of the view darkens the ink too). `sharpen`: the game's
+    images were sharpened (solid black letters with crisp edges); the same unsharp mask on
+    the coverage keeps the Chinese from looking soft beside them."""
     import cv2
     import numpy as np
     if blur:
         cov = cv2.GaussianBlur(cov, (0, 0), blur)
+    if sharpen:
+        cov = cov + sharpen * (cov - cv2.GaussianBlur(cov, (0, 0), 1.0))
     cov = np.clip(cov, 0, 1) ** gamma
     cov = np.clip(cov * strength, 0, 1)
     g = clean.astype(np.float32).mean(2)
@@ -518,7 +522,7 @@ def _window(cov, ox, oy, h, w):
 def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None):
     import cv2
     import numpy as np
-    ink = paper.get('ink', [34, 30, 26])
+    ink = paper.get('ink', [12, 10, 8])
     h, w = img.shape[:2]
     if name in paper['slices']:
         ox, oy = paper['slices'][name]
@@ -542,7 +546,8 @@ def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None)
         part = _window(cov, ox - origin[0], oy - origin[1], h, w)
         if (sx or sy) and cov_labels is not None:
             part = np.maximum(part, _window(cov_labels, mx - origin[0], my - origin[1], h, w))
-        return lay_ink(clean, part, ink, paper.get('blur', 0.35), paper.get('strength', 0.95))
+        return lay_ink(clean, part, ink, paper.get('blur', 0), paper.get('strength', 1.0), paper.get('gamma', 0.8),
+                       paper.get('sharpen', 0.8))
     M = np.array(paper['views'][name], np.float64)
     # page -> view, with the canvas origin folded in
     T = M @ np.array([[1, 0, origin[0]], [0, 1, origin[1]], [0, 0, 1]], np.float64)
@@ -597,7 +602,8 @@ def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None)
     force = force_mask(img, paper, lambda x, y: tuple(M @ np.array([x, y, 1.0])))
     clean = erase(img, column_rects(vp, 0, w, h, pad=2), keep + vkeep, thresh=paper.get('view_thresh', 0.1), kernel=21,
                   rule_len=0, paper='median', grow=2, force=force)
-    return lay_ink(clean, part, ink, paper.get('view_blur', 0.25), paper.get('strength', 0.95), paper.get('view_gamma', 0.7))
+    return lay_ink(clean, part, ink, paper.get('view_blur', 0.25), paper.get('strength', 1.0), paper.get('view_gamma', 0.7),
+                   paper.get('view_sharpen', 0.5))
 
 
 def build(z, targets):
