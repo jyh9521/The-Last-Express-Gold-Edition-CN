@@ -56,7 +56,7 @@ def ink_mask(gray, rect, thresh=0.16, kernel=11, paper_min=0, max_comp_w=None, i
     `paper_min`, only on the paper sheet (see paper_region). Connected pieces wider than
     `max_comp_w` (a fraction of the rect width: ruled lines) are left alone."""
     cv2, np = _np()
-    x0, y0, x1, y1 = rect
+    x0, y0, x1, y1 = rect = [int(round(v)) for v in rect]
     close = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel, kernel)))
     paper = cv2.GaussianBlur(close, (0, 0), 3)
     dark = (paper - gray) / np.maximum(paper, 1)
@@ -118,6 +118,15 @@ def merge_thin(slots, typical):
 _COVERED = {}
 
 
+def load_font(path, size, weight=None):
+    """A font at a pixel size; for a variable font, `weight` sets the wght axis."""
+    from PIL import ImageFont
+    font = ImageFont.truetype(path, size)
+    if weight and '[wght]' in str(path):
+        font.set_variation_by_axes([weight])
+    return font
+
+
 def covered(font_path):
     """The characters a font file has glyphs for."""
     if font_path not in _COVERED:
@@ -176,7 +185,7 @@ def render(img, layout, texts, fonts_dir, seed=1):
             g = cv2.cvtColor(src, cv2.COLOR_BGR2GRAY).astype(np.float32)
         else:
             src, g = img, gray
-        rect = blk['rect']
+        rect = blk['rect'] = [int(round(v)) for v in blk['rect']]
         m, _ = ink_mask(g, rect, blk.get('thresh', layout.get('thresh', 0.16)),
                         blk.get('kernel', k),
                         blk.get('paper_min', layout.get('paper_min', 0)),
@@ -222,7 +231,7 @@ def render(img, layout, texts, fonts_dir, seed=1):
         for ex in blk.get('erase', []):
             em, _ = ink_mask(gray, ex, blk.get('erase_thresh', 0.08), blk.get('kernel', k))
             rep |= cv2.dilate(em.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
-        fills.append((rep, src))
+        fills.append((rep, src, blk.get('fill')))
         total |= rep
     for rect in layout.get('clear', []):
         # page areas where every mark goes (stray strokes outside the text blocks:
@@ -232,19 +241,45 @@ def render(img, layout, texts, fonts_dir, seed=1):
         rep = cv2.dilate(cm.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=layout.get('grow', 1)) > 0
         if layout.get('paper_min'):
             rep &= paper_region(gray, layout['paper_min'], inset=0)
-        fills.append((rep, img))
+        fills.append((rep, img, None))
         total |= rep
     dil = total.astype(np.uint8) * 255
     sel = total
-    if layout.get('fill') == 'telea':
+    # fill 'telea' inpaints from the edge of the hole; the default closes the strokes with
+    # the surrounding paper colour (better where a hole touches other ink: a block may
+    # choose 'close' on a telea page)
+    telea = layout.get('fill') == 'telea'
+    if telea:
         clean = cv2.inpaint(img, dil, 4, cv2.INPAINT_TELEA).astype(np.float32)
     else:
         clean = img.astype(np.float32)
-        kk = k + 2
-        for rep, src in fills:
-            closed = cv2.morphologyEx(src, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kk, kk)))
-            closed = cv2.GaussianBlur(closed.astype(np.float32), (0, 0), 1.2)
-            clean[rep] = closed[rep]
+    kk = k + 2
+    for rep, src, how in fills:
+        if not telea or how == 'close':
+                closed = cv2.morphologyEx(src, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kk, kk)))
+                closed = cv2.GaussianBlur(closed.astype(np.float32), (0, 0), 1.2)
+                clean[rep] = closed[rep]
+    # the fill above can come out lighter or darker than the paper round it (closing picks
+    # the brighter neighbours, telea drags in nearby ink and JPEG ringing gives it a green
+    # or blue cast), leaving ghosts of the old letters. Rebuild each hole from clean paper
+    # only (other ink and its halo left out): split the page into smooth lighting and
+    # paper colour, average the paper colour round the hole (finest scale with enough
+    # paper), relight it, and keep only the fill's fine detail on top.
+    g32 = img.astype(np.float32).mean(2)
+    keep = ((~sel) & (g32 > 25) & (g32 > 0.65 * cv2.GaussianBlur(g32, (0, 0), 6))).astype(np.float32)
+
+    def normconv(src, sigmas, need=0.12):
+        out = np.zeros_like(src)
+        for sg in sigmas:      # coarse first, finer scales overwrite where they have paper
+            w = cv2.GaussianBlur(keep, (0, 0), sg)
+            est = cv2.GaussianBlur(src * keep[..., None], (0, 0), sg) / np.maximum(w, 1e-3)[..., None]
+            out[w > need] = est[w > need]
+        return out
+    f32 = img.astype(np.float32)
+    light = np.maximum(normconv(f32.mean(2, keepdims=True).repeat(3, 2), (40, 14)), 1)
+    refl = normconv(f32 / light, (40, 14, 6, 2.5))
+    detail = clean - cv2.GaussianBlur(clean, (0, 0), 2.5)
+    clean = np.where(sel[..., None], refl * light + detail * 0.5, clean)
     # the repaired strokes get the paper's own grain back: noise with the same fine-detail
     # strength (relative to brightness) as the untouched paper next to them
     noise = cv2.GaussianBlur(rng.normal(0, 1, gray.shape).astype(np.float32), (0, 0), 0.7)
@@ -332,7 +367,7 @@ def render(img, layout, texts, fonts_dir, seed=1):
             # that fits the block is used
             size = blk.get('size', 14)
             while True:
-                font = ImageFont.truetype(font_path, size)
+                font = load_font(font_path, size, blk.get('weight', layout.get('weight')))
                 pitch = size * blk.get('lead', 1.35)
                 lines, slots_use = [], []
                 yc = y0 + size / 2 + blk.get('top', 0)
@@ -350,7 +385,7 @@ def render(img, layout, texts, fonts_dir, seed=1):
                 size -= 1
         else:
             while True:
-                font = ImageFont.truetype(font_path, size)
+                font = load_font(font_path, size, blk.get('weight', layout.get('weight')))
                 widths = [c1 - c0 for _a, _b, c0, c1 in slots_use]
                 lines = wrap_into(text, font, widths)
                 if len(lines) <= len(slots_use) or size <= 8:
@@ -406,6 +441,16 @@ def render(img, layout, texts, fonts_dir, seed=1):
                 x += font.getlength(ch) + extra
             if run:
                 strokes.append((run[0], run_end, cy))
+            lead = blk.get('leader')
+            if lead:
+                # dot leaders from the end of the text to a column, on the original dot grid
+                k0 = math.ceil((x + lead.get('gap', 4) - lead['origin']) / lead['step'])
+                r = lead.get('r', 0.8)
+                xd = lead['origin'] + k0 * lead['step']
+                while xd <= lead['to']:
+                    yd = cy + lead.get('dy', size * 0.3)
+                    d.ellipse((xd - r, yd - r, xd + r, yd + r), fill=255)
+                    xd += lead['step']
             if blk.get('strike'):
                 strokes.append((x - lw, x, cy))
         for sx0, sx1, sy in strokes:
