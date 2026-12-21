@@ -364,6 +364,14 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
             clean = np.where(use[..., None], plate * ratio, clean)
             sel = sel & ~use
     clean *= 1 + noise[..., None] * amount * sel[..., None]
+    if layout.get('solid') is not None:
+        # light lettering on a flat, single-colour ground (the title card's pure black):
+        # the ground itself is what lies under the letters (no other repair is needed)
+        clean = img.astype(np.float32)
+        for blk in layout['blocks']:
+            if blk.get('rect'):
+                bx0, by0, bx1, by1 = [int(round(v)) for v in blk.get('erase_rect', blk['rect'])]
+                clean[by0:by1, bx0:bx1] = np.array(layout['solid'][::-1], np.float32)
     out = clean
     style = dict(STYLE_DEFAULTS[layout.get('style', 'hand')])
     style.update({k: layout[k] for k in ('blur', 'strength') if k in layout})

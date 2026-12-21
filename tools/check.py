@@ -28,6 +28,7 @@ LIMITS = {'hints': (2, 21), 'tutorial': (2, 22), 'subtitles': (2, 24), 'voice': 
 
 STYLE_EXCEPTIONS = {
     'ui:Popups-ach': 'closing half of a quoted achievement name; the executable supplies the opening quote',
+    'bg:autoplay:06': 'company names kept in Latin on the title card; "Inc." and "Corp." are abbreviations',
 }
 ENTRY = re.compile(r'^(?P<id>[^:]+:[^:]+(?::[^:]+)*?): (?P<msg>.*)$')
 

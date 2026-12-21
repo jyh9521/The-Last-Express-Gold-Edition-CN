@@ -546,6 +546,153 @@
     }
    ]
   },
+  "autoplay": {
+   "what": "title card: publisher, developer, game title logo, author and copyright lines on black",
+   "role": "other",
+   "style": "plain",
+   "font": "NotoSerifSC[wght].ttf",
+   "weight": 700,
+   "solid": [
+    0,
+    0,
+    0
+   ],
+   "ink": [
+    224,
+    192,
+    150
+   ],
+   "thresh": 0.5,
+   "kernel": 5,
+   "blocks": [
+    {
+     "id": "01",
+     "rect": [
+      150,
+      32,
+      490,
+      56
+     ],
+     "lines": [
+      [
+       44,
+       150,
+       490
+      ]
+     ],
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "id": "02",
+     "rect": [
+      150,
+      57,
+      490,
+      76
+     ],
+     "lines": [
+      [
+       66,
+       150,
+       490
+      ]
+     ],
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "id": "03",
+     "rect": [
+      150,
+      101,
+      490,
+      126
+     ],
+     "lines": [
+      [
+       113,
+       150,
+       490
+      ]
+     ],
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "id": "04",
+     "rect": [
+      100,
+      330,
+      540,
+      354
+     ],
+     "lines": [
+      [
+       343,
+       100,
+       540
+      ]
+     ],
+     "size": 17,
+     "weight": 700,
+     "align": "center",
+     "erase_rect": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "05",
+     "rect": [
+      140,
+      346,
+      500,
+      392
+     ],
+     "lines": [
+      [
+       378,
+       140,
+       500
+      ]
+     ],
+     "size": 19,
+     "weight": 800,
+     "align": "center"
+    },
+    {
+     "id": "06",
+     "rect": [
+      100,
+      426,
+      540,
+      461
+     ],
+     "lines": [
+      [
+       435,
+       100,
+       540
+      ],
+      [
+       451,
+       100,
+       540
+      ]
+     ],
+     "size": 12,
+     "ink": [
+      210,
+      175,
+      135
+     ],
+     "align": "center"
+    }
+   ]
+  },
   "clipping": {
    "what": "newspaper clipping: police search for the Belfast murderer",
    "role": "story",
@@ -1029,6 +1176,354 @@
       ]
      ],
      "size": 17
+    }
+   ]
+  },
+  "g2c026": {
+   "what": "enamel alarm plaque above the emergency handle (French and English); the English half",
+   "role": "other",
+   "style": "plain",
+   "font": "NotoSansSC[wght].ttf",
+   "weight": 900,
+   "thresh": 0.18,
+   "kernel": 11,
+   "grow": 1,
+   "ink": [
+    16,
+    15,
+    14
+   ],
+   "blocks": [
+    {
+     "id": "01",
+     "rect": [
+      121,
+      17,
+      203,
+      33
+     ],
+     "lines": [
+      [
+       24.5,
+       121,
+       203
+      ]
+     ],
+     "size": 14,
+     "weight": 900,
+     "align": "center"
+    },
+    {
+     "id": "02",
+     "rect": [
+      121,
+      37,
+      203,
+      61
+     ],
+     "lines": [
+      [
+       43,
+       121,
+       203
+      ],
+      [
+       55,
+       121,
+       203
+      ]
+     ],
+     "size": 10,
+     "align": "center"
+    },
+    {
+     "id": "03",
+     "rect": [
+      121,
+      69,
+      204,
+      108
+     ],
+     "lines": [
+      [
+       77.5,
+       121,
+       203
+      ],
+      [
+       89,
+       121,
+       203
+      ],
+      [
+       101,
+       121,
+       203
+      ]
+     ],
+     "size": 10,
+     "align": "center"
+    }
+   ]
+  },
+  "g2c026p": {
+   "what": "enamel alarm plaque above the emergency handle (French and English); the English half",
+   "role": "other",
+   "style": "plain",
+   "font": "NotoSansSC[wght].ttf",
+   "weight": 900,
+   "thresh": 0.18,
+   "kernel": 11,
+   "grow": 1,
+   "ink": [
+    16,
+    15,
+    14
+   ],
+   "blocks": [
+    {
+     "id": "01",
+     "rect": [
+      121,
+      17,
+      203,
+      33
+     ],
+     "lines": [
+      [
+       24.5,
+       121,
+       203
+      ]
+     ],
+     "size": 14,
+     "weight": 900,
+     "align": "center"
+    },
+    {
+     "id": "02",
+     "rect": [
+      121,
+      37,
+      203,
+      61
+     ],
+     "lines": [
+      [
+       43,
+       121,
+       203
+      ],
+      [
+       55,
+       121,
+       203
+      ]
+     ],
+     "size": 10,
+     "align": "center"
+    },
+    {
+     "id": "03",
+     "rect": [
+      121,
+      69,
+      204,
+      108
+     ],
+     "lines": [
+      [
+       77.5,
+       121,
+       203
+      ],
+      [
+       89,
+       121,
+       203
+      ],
+      [
+       101,
+       121,
+       203
+      ]
+     ],
+     "size": 10,
+     "align": "center"
+    }
+   ]
+  },
+  "g5c026": {
+   "what": "enamel alarm plaque above the emergency handle (French and English); the English half",
+   "role": "other",
+   "style": "plain",
+   "font": "NotoSansSC[wght].ttf",
+   "weight": 900,
+   "thresh": 0.18,
+   "kernel": 11,
+   "grow": 1,
+   "ink": [
+    16,
+    15,
+    14
+   ],
+   "blocks": [
+    {
+     "id": "01",
+     "rect": [
+      121,
+      17,
+      203,
+      33
+     ],
+     "lines": [
+      [
+       24.5,
+       121,
+       203
+      ]
+     ],
+     "size": 14,
+     "weight": 900,
+     "align": "center"
+    },
+    {
+     "id": "02",
+     "rect": [
+      121,
+      37,
+      203,
+      61
+     ],
+     "lines": [
+      [
+       43,
+       121,
+       203
+      ],
+      [
+       55,
+       121,
+       203
+      ]
+     ],
+     "size": 10,
+     "align": "center"
+    },
+    {
+     "id": "03",
+     "rect": [
+      121,
+      69,
+      204,
+      108
+     ],
+     "lines": [
+      [
+       77.5,
+       121,
+       203
+      ],
+      [
+       89,
+       121,
+       203
+      ],
+      [
+       101,
+       121,
+       203
+      ]
+     ],
+     "size": 10,
+     "align": "center"
+    }
+   ]
+  },
+  "g5c026p": {
+   "what": "enamel alarm plaque above the emergency handle (French and English); the English half",
+   "role": "other",
+   "style": "plain",
+   "font": "NotoSansSC[wght].ttf",
+   "weight": 900,
+   "thresh": 0.18,
+   "kernel": 11,
+   "grow": 1,
+   "ink": [
+    16,
+    15,
+    14
+   ],
+   "blocks": [
+    {
+     "id": "01",
+     "rect": [
+      121,
+      17,
+      203,
+      33
+     ],
+     "lines": [
+      [
+       24.5,
+       121,
+       203
+      ]
+     ],
+     "size": 14,
+     "weight": 900,
+     "align": "center"
+    },
+    {
+     "id": "02",
+     "rect": [
+      121,
+      37,
+      203,
+      61
+     ],
+     "lines": [
+      [
+       43,
+       121,
+       203
+      ],
+      [
+       55,
+       121,
+       203
+      ]
+     ],
+     "size": 10,
+     "align": "center"
+    },
+    {
+     "id": "03",
+     "rect": [
+      121,
+      69,
+      204,
+      108
+     ],
+     "lines": [
+      [
+       77.5,
+       121,
+       203
+      ],
+      [
+       89,
+       121,
+       203
+      ],
+      [
+       101,
+       121,
+       203
+      ]
+     ],
+     "size": 10,
+     "align": "center"
     }
    ]
   },
