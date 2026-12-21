@@ -33,6 +33,10 @@ KINDS = {
     'small': ('NotoSerifSC[wght].ttf', 700, 1.12, True),
     'body': ('NotoSerifSC[wght].ttf', 500, None, False),
     'line': ('NotoSerifSC[wght].ttf', 500, None, False),
+    # the column headings of the front page are set in a bold grotesque
+    'sans': ('NotoSansSC[wght].ttf', 700, 1.12, True),
+    # the masthead: blackletter in English, a brush script here (thickened by `stroke`)
+    'mast': ('MaShanZheng-Regular.ttf', 400, 1.0, True),
     # a place name on a map, along its own baseline (`line`), upright stacked when
     # `vertical`, letter-spaced along the line when `spread`
     'label': ('NotoSansSC[wght].ttf', 500, None, True),
@@ -63,19 +67,25 @@ def _font(name, size, weight):
     return load_font(str(common.VENDOR_DIR / 'fonts' / name), size, weight)
 
 
-def wrap(text, font, width, indent=0):
+def wrap(text, font, width, indent=0, lead_indents=()):
     """Chinese line breaking: Latin words and numbers stay whole, no closing punctuation
     at a line start or opening punctuation at a line end. Returns [(line, is_last)]."""
     out = []
+
+    def lead(w):
+        # `lead_indents`: extra room kept at the start of the first lines (a drop cap)
+        n = len(out)
+        return w + (lead_indents[n] if n < len(lead_indents) else 0)
+
     for para in text.split('\n'):
         toks = TOKEN.findall(para)
-        cur, w0 = '', indent
+        cur, w0 = '', lead(indent)
         for t in toks:
             if cur == '' and t == ' ':
                 continue
             if cur and font.getlength(cur + t) > width - w0 and t[0] not in NO_START and cur[-1] not in NO_END:
                 out.append((cur.rstrip(), False, w0))
-                cur, w0 = t.lstrip(), 0
+                cur, w0 = t.lstrip(), lead(0)
             else:
                 cur += t
         out.append((cur.rstrip(), True, w0))
@@ -234,8 +244,10 @@ def poly_mask(shape, polys):
     return m.astype(bool)
 
 
-def page_canvas(paper, texts):
-    """Coverage (0..1) of the Chinese for the whole page, page pixels, plus its origin."""
+def page_canvas(paper, texts, where=None):
+    """Coverage (0..1) of the Chinese for the whole page, page pixels, plus its origin.
+    An item with `where` ('slices' or 'views') is drawn only on the canvas for those images
+    (the front page's views do not quite agree with its close-ups above the columns)."""
     import numpy as np
     from PIL import Image, ImageDraw
     x0, y0, x1, y1 = paper['extent']
@@ -245,25 +257,33 @@ def page_canvas(paper, texts):
     body = paper.get('body', {'size': 15, 'min_lead': 1.2, 'max_lead': 1.75})
     for it in paper['items']:
         text = texts.get(it['id'])
-        if not text:
+        if not text or it.get('where', where) != where:
             continue
         kind = it['kind']
         fname, weight, rel, centred = KINDS[kind]
         weight = it.get('weight', weight)
+        # `mast_dy`: the whole-page view puts a few things at the top of the page a little
+        # higher or lower than the close-ups do (page pixels)
+        mdy = it.get('mast_dy', 0) if where == 'views' else 0
         if kind == 'label':
+            if mdy:
+                it = dict(it, line=[it['line'][0], it['line'][1] + mdy, it['line'][2], it['line'][3] + mdy])
             _draw_label(canvas, it, text, (x0, y0), S)
             continue
         rx0, ry0, rx1, ry1 = it['rect']
+        ry0, ry1 = ry0 + mdy, ry1 + mdy
         if kind in ('body', 'line'):
             size = it.get('size', body['size'])
+            cap, body_text = (text[0], text[1:]) if it.get('dropcap') else (None, text)
             while True:
                 font = _font(fname, size * S, weight)
                 indent = it.get('indent', 2 if kind == 'body' else 0) * size * S
-                lines = wrap(text, font, (rx1 - rx0) * S, indent)
+                capw = 2.35 * size * S if cap else 0
+                lines = wrap(body_text, font, (rx1 - rx0) * S, indent, (capw, capw) if cap else ())
                 n = len(lines)
                 h = ry1 - ry0
                 lead = (h - size) / (n - 1) if n > 1 else size
-                if lead >= size * body.get('min_lead', 1.2) or size <= 9:
+                if n == 1 or lead >= size * body.get('min_lead', 1.2) or size <= 9:
                     break
                 size -= 0.5
             lead = min(lead, size * it.get('max_lead', body.get('max_lead', 1.75)))
@@ -276,6 +296,13 @@ def page_canvas(paper, texts):
             for i, (ln, last, ind) in enumerate(lines):
                 draw_justified(d, (rx0 - x0) * S + ind, (top + i * lead - y0) * S - font.size * 0.12,
                                ln, font, (rx1 - rx0) * S - ind, last or it.get('ragged', False))
+            if cap:
+                # a two-line initial, like the English ads': its top on the first line's,
+                # its foot on the second line's
+                ch = (lead + size) * 0.96
+                cfont = _font(fname, round(ch * S), it.get('cap_weight', 700))
+                bb = cfont.getbbox(cap)
+                d.text(((rx0 - x0) * S - bb[0], (top - y0) * S - bb[1] + size * S * 0.02), cap, font=cfont, fill=255)
             continue
         # headings: lines centred on the item, each at the English line height
         lines = text.split('\n')
@@ -290,13 +317,16 @@ def page_canvas(paper, texts):
         for i, ln in enumerate(lines):
             font = _font(fname, round(sizes[min(i, len(sizes) - 1)] * S), weight)
             w = font.getlength(ln)
-            if centred and it.get('align') != 'left':
+            if it.get('align') == 'right':
+                x = (rx1 - x0) * S - w
+            elif centred and it.get('align') != 'left':
                 x = ((rx0 + rx1) / 2 - x0) * S - w / 2
             else:
                 x = (rx0 - x0) * S
             ty = (cy + i * pitch - y0) * S
             bb = font.getbbox('国')
-            d.text((x, ty - (bb[1] + bb[3]) / 2), ln, font=font, fill=255)
+            stroke = round(it.get('stroke', 0) * S)
+            d.text((x, ty - (bb[1] + bb[3]) / 2), ln, font=font, fill=255, stroke_width=stroke, stroke_fill=255)
     a = np.asarray(canvas, np.float32) / 255
     import cv2
     a = cv2.resize(a, ((x1 - x0), (y1 - y0)), interpolation=cv2.INTER_AREA)
@@ -352,7 +382,7 @@ def _normconv(src, w, steps):
 
 
 def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=5, seed=1, paper='close', grow=5,
-          force=None):
+          force=None, vrules=False):
     """The image with every printed mark inside `rects` replaced by paper (ruled lines kept).
     Newsprint is plain paper under smooth light (the view's vignette, a fold's shadow):
     the light is averaged from the clean paper round the print (twice: the first guess
@@ -376,6 +406,9 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
     light = cv2.medianBlur(np.clip(g, 0, 255).astype(np.uint8), k).astype(np.float32)
     light = np.maximum(cv2.GaussianBlur(light, (0, 0), 2), 4)
     rules = rule_mask(img, rule_len, rule_h) if rule_len else np.zeros(g.shape, bool)
+    if vrules:
+        # the column rules too, where an erased area runs along one
+        rules |= rule_mask(img.transpose(1, 0, 2), rule_len * 4, rule_h).T
     ink = ((light - g) / light > thresh) & inside & ~(rules & ~force)
     paperw = ~(cv2.dilate((ink | rules).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=grow + 1) > 0)
     pw = paperw.astype(np.float32)
@@ -412,6 +445,38 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
     # is barely visible): fade back to the untouched image
     t = np.clip((light - 6) / 10, 0, 1)[..., None]
     out = out * t + f * (1 - t)
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def erase_solid(img, rects, thresh=0.15, grow=2, seed=3, keep_rules=False):
+    """For big, heavy letters (the masthead): the paper round them, averaged inwards.
+    The light is a wide closing of the image (the strokes are thicker than erase() expects),
+    and only paper well clear of any trace of the letters is averaged."""
+    import cv2
+    import numpy as np
+    f = img.astype(np.float32)
+    g = f.mean(2)
+    inside = np.zeros(g.shape, bool)
+    for x0, y0, x1, y1 in rects:
+        inside[max(0, int(y0)):max(0, int(y1)), max(0, int(x0)):max(0, int(x1))] = True
+    close = cv2.GaussianBlur(cv2.morphologyEx(g, cv2.MORPH_CLOSE, np.ones((31, 31), np.uint8)), (0, 0), 4)
+    rel = (close - g) / np.maximum(close, 1)
+    ink = (rel > thresh) & inside
+    rep = (cv2.dilate(ink.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=grow) > 0) & inside
+    clear = ~(cv2.dilate((rel > 0.04).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2) > 0)
+    if keep_rules:
+        rules = rule_mask(img)
+        rep &= ~rules
+        clear &= ~(cv2.dilate(rules.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2) > 0)
+    # the paper's colour relative to the light, carried in, times the light (a vignette
+    # darkens one end of a long word)
+    light = np.maximum(close, 4)[..., None]
+    est = _normconv(f / light, clear.astype(np.float32), ((16, 0), (8, 0.1), (4, 0.25))) * light
+    rng = np.random.default_rng(seed)
+    noise = cv2.GaussianBlur(rng.normal(0, 1, g.shape).astype(np.float32), (0, 0), 0.7)
+    est *= 1 + noise[..., None] / max(float(noise.std()), 1e-6) * 0.015
+    out = f.copy()
+    out[rep] = est[rep]
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
@@ -463,7 +528,16 @@ def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None)
         mx, my = ox - sx, oy - sy
         keep = [[k[0] - mx, k[1] - my, k[2] - mx, k[3] - my] for k in paper.get('keep', [])]
         force = force_mask(img, paper, lambda x, y: (x - mx, y - my))
-        clean = erase(img, column_rects(paper, ox, w, h), keep, force=force)
+        if 'erase' in paper:
+            # only these page areas (the front page: one column of it, and its date line)
+            rects = [[r[0] - ox, r[1] - oy, r[2] - ox, r[3] - oy] for r in paper['erase']]
+        else:
+            rects = column_rects(paper, ox, w, h)
+        clean = erase(img, rects, keep, force=force, vrules='erase' in paper)
+        if 'erase_solid' in paper:
+            # big type across a vignette (the front page's date line)
+            clean = erase_solid(clean, [[r[0] - ox, r[1] - oy, r[2] - ox, r[3] - oy] for r in paper['erase_solid']],
+                                keep_rules=True)
         # the slice's window on the page canvas
         part = _window(cov, ox - origin[0], oy - origin[1], h, w)
         if (sx or sy) and cov_labels is not None:
@@ -476,18 +550,33 @@ def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None)
     if s < 0.3 and cov_heads is not None:
         # the whole-page view: body type is a grey texture of 2-pixel letters there, so
         # only the headings (still legible) are replaced
-        rects = []
+        rects, solid = [], []
         for it in paper['items']:
-            if it['kind'] in ('body', 'line', 'label'):
+            if (it['kind'] in ('body', 'line', 'label') and not it.get('mast')) or it.get('where') == 'slices':
                 continue
-            x0, y0, x1, y1 = it['rect']
+            if it['kind'] == 'label':
+                lx0, ly0, lx1, ly1 = it['line']
+                x0, y0, x1, y1 = min(lx0, lx1), min(ly0, ly1) - it['h'] * 0.7, max(lx0, lx1), max(ly0, ly1) + it['h'] * 0.7
+            else:
+                x0, y0, x1, y1 = it['rect']
+            y0, y1 = y0 + it.get('mast_dy', 0), y1 + it.get('mast_dy', 0)
             p0 = M @ np.array([x0, y0, 1.0])
             p1 = M @ np.array([x1, y1, 1.0])
-            rects.append([p0[0] - 1, p0[1] - 1, p1[0] + 1, p1[1] + 1.5])
-        src = cv2.GaussianBlur(cov_heads, (0, 0), 0.45 / s)
-        part = cv2.warpAffine(src, T, (w, h), flags=cv2.INTER_LINEAR, borderValue=0)
+            (solid if it['kind'] == 'mast' else rects).append([p0[0] - 1, p0[1] - 1, p1[0] + 1, p1[1] + 1.5])
+        if abs(M[0, 1]) < 1e-9 and abs(M[1, 0]) < 1e-9:
+            # a plain reduction: average the page pixels down, then place
+            src = cv2.resize(cov_heads, None, fx=float(M[0, 0]), fy=float(M[1, 1]), interpolation=cv2.INTER_AREA)
+            sx, sy = src.shape[1] / cov_heads.shape[1], src.shape[0] / cov_heads.shape[0]
+            Tr = np.array([[1, 0, T[0, 2] * 1.0], [0, 1, T[1, 2] * 1.0]], np.float64)
+            Tr[0, 0], Tr[1, 1] = M[0, 0] / sx, M[1, 1] / sy
+            part = cv2.warpAffine(src, Tr, (w, h), flags=cv2.INTER_LINEAR, borderValue=0)
+        else:
+            src = cv2.GaussianBlur(cov_heads, (0, 0), 0.45 / s)
+            part = cv2.warpAffine(src, T, (w, h), flags=cv2.INTER_LINEAR, borderValue=0)
         clean = erase(img, rects, thresh=0.1, kernel=5, rule_len=0, grow=1)
-        return lay_ink(clean, part, ink, 0, paper.get('strength', 0.95), paper.get('view_gamma', 0.7))
+        if solid:
+            clean = erase_solid(clean, solid)
+        return lay_ink(clean, part, ink, 0, paper.get('strength', 0.95), paper.get('mast_gamma', 0.7))
     # the far views lose their printed rules with the type: draw them back from the page
     src = cov.copy()
     for x0, y0, x1, y1 in paper.get('hrules', []):
@@ -520,13 +609,15 @@ def build(z, targets):
         texts = {it['id']: targets.get(f'bg:news-{pname}:{it["id"]}') for it in paper['items']}
         if not any(texts.values()):
             continue
-        cov, origin = page_canvas(paper, texts)
+        kind = {i['id']: i['kind'] for i in paper['items']}
+        cov, origin = page_canvas(paper, texts, 'slices')
+        # the whole-page view: headings only (and the items placed for the views)
+        mast = {i['id'] for i in paper['items'] if i.get('mast')}
         cov_heads, _ = page_canvas(paper, {k: v for k, v in texts.items()
-                                           if next(i for i in paper['items'] if i['id'] == k)['kind'] not in ('body', 'line', 'label')})
+                                           if kind[k] not in ('body', 'line', 'label') or k in mast}, 'views')
         cov_labels = None
         if paper.get('map_shift'):
-            cov_labels, _ = page_canvas(paper, {k: v for k, v in texts.items()
-                                                if next(i for i in paper['items'] if i['id'] == k)['kind'] == 'label'})
+            cov_labels, _ = page_canvas(paper, {k: v for k, v in texts.items() if kind[k] == 'label'}, 'slices')
         for name in sorted(list(paper['slices']) + list(paper.get('views', {}))):
             entry = f'EN/{name}.BG'
             data = z.read(entry)

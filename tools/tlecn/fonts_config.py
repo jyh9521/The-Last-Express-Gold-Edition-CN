@@ -30,6 +30,13 @@ VENDOR_FONTS = {
     'OFL-Zhuque.txt': (
         'https://raw.githubusercontent.com/TrionesType/zhuque/main/LICENSE.txt',
         '66cc01ad4df62fca6936431a426104cb32a52ce8da49de9a7d643e02d7659043'),
+    # brush script for the newspaper's masthead (the English one is blackletter)
+    'MaShanZheng-Regular.ttf': (
+        'https://github.com/google/fonts/raw/main/ofl/mashanzheng/MaShanZheng-Regular.ttf',
+        '6d2546bb189c732a8ca29af9e22457b152387d158aa459e4ac2ce1e51788b7fb'),
+    'OFL-MaShanZheng.txt': (
+        'https://github.com/google/fonts/raw/main/ofl/mashanzheng/OFL.txt',
+        'd7bdb1cee215b689e23c2f95672a6084c790542170648267a55114103d756a08'),
     'OFL.txt': (
         'https://github.com/google/fonts/raw/main/ofl/notosanssc/OFL.txt',
         '1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9'),

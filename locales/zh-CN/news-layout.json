@@ -120,7 +120,7 @@
    },
    "items": [
     {"id": "c1-000", "kind": "sub", "rect": [11, -29, 350, -7], "n": 1, "line_h": 22, "align": "left", "size": 14},
-    {"id": "c1-001", "kind": "title", "rect": [11, 62, 350, 143], "n": 2, "line_h": 37},
+    {"id": "c1-001", "kind": "title", "rect": [11, 62, 350, 143], "n": 2, "line_h": 37, "mast_dy": -19.8},
     {"id": "c1-002", "kind": "sub", "rect": [11, 202, 350, 244], "n": 2, "line_h": 16},
     {"id": "c1-003", "kind": "sub", "rect": [11, 302, 350, 316], "n": 1, "line_h": 14},
     {"id": "c1-004", "kind": "small", "rect": [11, 330, 350, 341], "n": 1, "line_h": 11},
@@ -382,7 +382,7 @@
     ]
    },
    "items": [
-    {"id": "c1-000", "kind": "sub", "rect": [3, -29, 338, -7], "n": 1, "line_h": 22, "align": "left", "size": 14},
+    {"id": "c1-000", "kind": "sub", "rect": [3, -29, 338, -7], "n": 1, "line_h": 22, "align": "left", "size": 14, "mast_dy": 15.4},
     {"id": "c1-001", "kind": "title", "rect": [3, 57, 338, 138], "n": 2, "line_h": 37},
     {"id": "c1-002", "kind": "head", "rect": [3, 214, 338, 273], "n": 2, "line_h": 23},
     {"id": "c1-003", "kind": "head", "rect": [3, 354, 338, 371], "n": 1, "line_h": 17},
@@ -437,7 +437,7 @@
     {"id": "c2-024", "kind": "sub", "rect": [372, 2961, 711, 2975], "n": 1, "line_h": 14},
     {"id": "c2-025", "kind": "body", "rect": [372, 2985, 711, 3101], "n": 6, "line_h": 17},
     {"id": "c2-026", "kind": "body", "rect": [372, 3105, 711, 3162], "n": 3, "line_h": 17},
-    {"id": "c3-000", "kind": "sub", "rect": [875, -29, 1436, -7], "n": 1, "line_h": 21, "size": 15, "force": true},
+    {"id": "c3-000", "kind": "sub", "rect": [875, -29, 1436, -7], "n": 1, "line_h": 21, "size": 15, "force": true, "mast_dy": 15.4},
     {"id": "c3-001", "kind": "head", "rect": [738, 40, 1077, 94], "n": 2, "line_h": 22},
     {"id": "c3-002", "kind": "head", "rect": [738, 175, 1077, 218], "n": 2, "line_h": 17},
     {"id": "c3-004", "kind": "sub", "rect": [738, 298, 1077, 314], "n": 1, "line_h": 16},
@@ -528,7 +528,7 @@
     {"id": "c6-027", "kind": "head", "rect": [1823, 2752, 2162, 2813], "n": 2, "line_h": 28},
     {"id": "c6-029", "kind": "sub", "rect": [1823, 2846, 2162, 2860], "n": 1, "line_h": 14},
     {"id": "c6-030", "kind": "body", "rect": [1823, 2871, 2162, 3128], "n": 13, "line_h": 17},
-    {"id": "m-title", "kind": "label", "line": [1250.7, 34.0, 1646.2, 34.0], "band": [1238.1, 34.0, 1658.8, 34.0], "h": 23.6, "size": 23.6, "weight": 700, "serif": true, "spread": true},
+    {"id": "m-title", "kind": "label", "line": [1250.7, 34.0, 1646.2, 34.0], "band": [1238.1, 34.0, 1658.8, 34.0], "h": 23.6, "size": 23.6, "weight": 700, "serif": true, "spread": true, "mast": true},
     {"id": "m-01", "kind": "label", "line": [1233.3, 93.9, 1296.4, 93.9], "h": 14.2, "size": 17.0, "weight": 400},
     {"id": "m-02", "kind": "label", "line": [1124.6, 115.1, 1203.4, 115.1], "h": 15.8, "size": 18.9, "weight": 800, "serif": true},
     {"id": "m-03", "kind": "label", "line": [1197.1, 142.7, 1258.5, 142.7], "h": 14.2, "size": 17.0, "weight": 400},
@@ -626,6 +626,155 @@
     "s2c4b": [3, 48],
     "s2c5a": [3, 48]
    }
+  },
+  "f1": {
+   "body": {
+    "size": 13,
+    "min_lead": 1.12,
+    "max_lead": 1.4
+   },
+   "mast_gamma": 0.85,
+   "hrules": [],
+   "extent": [-800, -100, 1520, 2493],
+   "rules": [0, 365],
+   "erase": [
+    [3, 340, 362, 2500]
+   ],
+   "erase_solid": [
+    [-60, 294, 440, 322]
+   ],
+   "slices": {
+    "f1c3a": [-52, 0],
+    "f1c3b": [-54, 449],
+    "f1c3c": [-56, 923],
+    "f1c3d": [-56, 1390],
+    "f1c3e": [-56, 1858],
+    "f1c3f": [-56, 2007]
+   },
+   "views": {
+    "f1mast": [
+     [0.208, 0, 163],
+     [0, 0.208, 76.6]
+    ]
+   },
+   "items": [
+    {"id": "top-pages", "kind": "head", "rect": [-706.7, 88.5, -355.8, 165.4], "where": "views", "line_h": 76.9},
+    {"id": "top-title1", "kind": "mast", "rect": [-283.7, 45.2, 0.0, 218.3], "where": "views", "size": 177.9, "stroke": 2.9},
+    {"id": "top-title2", "kind": "mast", "rect": [759.6, 45.2, 1384.6, 218.3], "where": "views", "size": 177.9, "stroke": 2.9},
+    {"id": "top-no", "kind": "small", "rect": [-701.9, 247.1, -576.9, 276.0], "where": "views", "line_h": 28.8, "align": "left"},
+    {"id": "top-ed", "kind": "small", "rect": [-480.8, 247.1, -365.4, 276.0], "where": "views", "line_h": 28.8},
+    {"id": "top-date", "kind": "small", "rect": [-9.6, 247.1, 408.7, 276.0], "where": "views", "line_h": 28.8},
+    {"id": "top-price", "kind": "small", "rect": [697.1, 247.1, 1153.8, 276.0], "where": "views", "line_h": 28.8},
+    {"id": "top-price2", "kind": "small", "rect": [1221.2, 247.1, 1451.9, 276.0], "where": "views", "line_h": 28.8, "align": "right"},
+    {"id": "top-c1", "kind": "sans", "rect": [-596.2, 328.8, -485.6, 357.7], "where": "views", "line_h": 28.8},
+    {"id": "top-c2", "kind": "sans", "rect": [-245.2, 328.8, -115.4, 357.7], "where": "views", "line_h": 28.8},
+    {"id": "top-c3", "kind": "sans", "rect": [144.2, 328.8, 250.0, 357.7], "where": "views", "line_h": 28.8},
+    {"id": "top-c4", "kind": "sans", "rect": [476.0, 328.8, 615.4, 357.7], "where": "views", "line_h": 28.8},
+    {"id": "top-c5", "kind": "sans", "rect": [798.1, 328.8, 1014.4, 357.7], "where": "views", "line_h": 28.8},
+    {"id": "top-c6", "kind": "sans", "rect": [1115.4, 328.8, 1423.1, 357.7], "where": "views", "line_h": 28.8},
+    {"id": "c3-000", "kind": "sub", "rect": [-5, 298, 430, 316], "where": "slices", "line_h": 18},
+    {"id": "c3-001", "kind": "sans", "rect": [125, 368, 251, 386], "where": "slices", "line_h": 17},
+    {"id": "c3-002", "kind": "body", "rect": [13, 418, 352, 446], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-003", "kind": "body", "rect": [13, 468, 352, 530], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-004", "kind": "body", "rect": [13, 550, 352, 674], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-005", "kind": "body", "rect": [13, 696, 352, 771], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-006", "kind": "body", "rect": [13, 794, 352, 871], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-007", "kind": "body", "rect": [13, 893, 352, 954], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-008", "kind": "body", "rect": [13, 974, 352, 1004], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-009", "kind": "body", "rect": [13, 1024, 352, 1085], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-010", "kind": "body", "rect": [13, 1106, 352, 1166], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-011", "kind": "body", "rect": [13, 1188, 352, 1249], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-012", "kind": "body", "rect": [13, 1270, 352, 1332], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-013", "kind": "body", "rect": [13, 1352, 352, 1397], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-014", "kind": "body", "rect": [13, 1419, 352, 1465], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-015", "kind": "body", "rect": [13, 1485, 352, 1561], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-016", "kind": "body", "rect": [13, 1583, 352, 1660], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-017", "kind": "body", "rect": [13, 1681, 352, 1741], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-018", "kind": "body", "rect": [13, 1763, 352, 1808], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-019", "kind": "body", "rect": [13, 1829, 352, 1890], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-020", "kind": "body", "rect": [13, 1911, 352, 1972], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-021", "kind": "body", "rect": [13, 1993, 352, 2038], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-022", "kind": "body", "rect": [13, 2059, 352, 2169], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-023", "kind": "body", "rect": [13, 2189, 352, 2251], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-024", "kind": "body", "rect": [13, 2271, 352, 2333], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-025", "kind": "body", "rect": [13, 2350, 352, 2412], "dropcap": true, "indent": 0, "weight": 600}
+   ],
+   "keep": []
+  },
+  "s1": {
+   "body": {
+    "size": 13,
+    "min_lead": 1.12,
+    "max_lead": 1.4
+   },
+   "mast_gamma": 0.85,
+   "hrules": [],
+   "extent": [-800, -100, 1520, 2802],
+   "rules": [0, 365],
+   "erase": [
+    [3, 345, 362, 422],
+    [3, 468, 362, 2500]
+   ],
+   "erase_solid": [
+    [-60, 302, 440, 331]
+   ],
+   "slices": {
+    "s1c3a": [-51, 0],
+    "s1c3b": [-53, 467],
+    "s1c3c": [-53, 926],
+    "s1c3d": [-55, 1389],
+    "s1c3e": [-55, 1852],
+    "s1c3f": [-55, 2316]
+   },
+   "views": {
+    "s1mast": [
+     [0.194, 0, 169],
+     [0, 0.194, 61.8]
+    ]
+   },
+   "items": [
+    {"id": "top-pages", "kind": "head", "rect": [-711.3, 145.4, -355.7, 222.7], "where": "views", "line_h": 77.3},
+    {"id": "top-title1", "kind": "mast", "rect": [-283.5, 114.4, -15.5, 274.2], "where": "views", "size": 190.7, "stroke": 3.1},
+    {"id": "top-title2", "kind": "mast", "rect": [762.9, 114.4, 1474.2, 274.2], "where": "views", "size": 190.7, "stroke": 3.1},
+    {"id": "top-no", "kind": "small", "rect": [-701.0, 294.8, -597.9, 325.8], "where": "views", "line_h": 30.9, "align": "left"},
+    {"id": "top-ed", "kind": "small", "rect": [-494.8, 294.8, -371.1, 325.8], "where": "views", "line_h": 30.9},
+    {"id": "top-date", "kind": "small", "rect": [-10.3, 294.8, 412.4, 325.8], "where": "views", "line_h": 30.9},
+    {"id": "top-price", "kind": "small", "rect": [726.8, 294.8, 1190.7, 325.8], "where": "views", "line_h": 30.9},
+    {"id": "top-price2", "kind": "small", "rect": [1237.1, 294.8, 1438.1, 325.8], "where": "views", "line_h": 30.9, "align": "right"},
+    {"id": "top-c1", "kind": "sans", "rect": [-603.1, 382.5, -489.7, 413.4], "where": "views", "line_h": 30.9},
+    {"id": "top-c2", "kind": "sans", "rect": [-247.4, 382.5, -118.6, 413.4], "where": "views", "line_h": 30.9},
+    {"id": "top-c3", "kind": "sans", "rect": [108.2, 382.5, 247.4, 413.4], "where": "views", "line_h": 30.9},
+    {"id": "top-c4", "kind": "sans", "rect": [469.1, 382.5, 608.2, 413.4], "where": "views", "line_h": 30.9},
+    {"id": "top-c5", "kind": "sans", "rect": [799.0, 382.5, 1010.3, 413.4], "where": "views", "line_h": 30.9},
+    {"id": "top-c6", "kind": "sans", "rect": [1113.4, 382.5, 1417.5, 413.4], "where": "views", "line_h": 30.9},
+    {"id": "c3-000", "kind": "sub", "rect": [-6, 308, 430, 327], "where": "slices", "line_h": 19},
+    {"id": "c3-001", "kind": "sans", "rect": [129, 380, 256, 397], "where": "slices", "line_h": 17},
+    {"id": "c3-002", "kind": "body", "rect": [13, 482, 352, 573], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-003", "kind": "body", "rect": [13, 595, 352, 625], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-004", "kind": "body", "rect": [13, 645, 352, 675], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-005", "kind": "body", "rect": [13, 695, 352, 757], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-006", "kind": "body", "rect": [13, 778, 352, 839], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-007", "kind": "body", "rect": [13, 860, 352, 889], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-008", "kind": "body", "rect": [13, 909, 352, 970], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-009", "kind": "body", "rect": [13, 990, 352, 1036], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-010", "kind": "body", "rect": [13, 1057, 352, 1102], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-011", "kind": "body", "rect": [13, 1123, 352, 1152], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-012", "kind": "body", "rect": [13, 1172, 352, 1234], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-013", "kind": "body", "rect": [13, 1254, 352, 1315], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-014", "kind": "body", "rect": [13, 1336, 352, 1414], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-015", "kind": "body", "rect": [13, 1435, 352, 1545], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-016", "kind": "body", "rect": [13, 1566, 352, 1643], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-017", "kind": "body", "rect": [13, 1663, 352, 1709], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-018", "kind": "body", "rect": [13, 1730, 352, 1775], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-019", "kind": "body", "rect": [13, 1796, 352, 1873], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-020", "kind": "body", "rect": [13, 1895, 352, 1956], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-021", "kind": "body", "rect": [13, 1976, 352, 2054], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-022", "kind": "body", "rect": [13, 2075, 352, 2214], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-023", "kind": "body", "rect": [13, 2237, 352, 2298], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-024", "kind": "body", "rect": [13, 2319, 352, 2363], "dropcap": true, "indent": 0, "weight": 600},
+    {"id": "c3-025", "kind": "body", "rect": [13, 2385, 352, 2444], "dropcap": true, "indent": 0, "weight": 600}
+   ],
+   "keep": []
   }
  }
 }
