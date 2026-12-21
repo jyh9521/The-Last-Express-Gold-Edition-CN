@@ -67,29 +67,22 @@ def classify(game, entry):
     return 'unknown'
 
 
-def release_font(path):
-    """After the game has run, the Windows Font Cache service keeps its TTF files open, so they
-    cannot be replaced or deleted. Stop that service (it starts again on demand) and report
-    whether it was stopped. Needs an administrator terminal, which installing already does."""
-    if os.name != 'nt' or path.suffix.lower() not in ('.ttf', '.otf'):
-        return False
-    import subprocess
-    import time
-    print(f'{path.name} is held by the Windows Font Cache service; stopping the service briefly')
-    subprocess.run(['sc', 'stop', 'FontCache'], capture_output=True)
-    for _ in range(40):
-        out = subprocess.run(['sc', 'query', 'FontCache'], capture_output=True, text=True,
-                             errors='replace').stdout
-        if 'STOPPED' in out or ' 1 ' in out.split('STATE', 1)[-1][:20]:
-            return True
-        time.sleep(0.25)
-    return True
-
-
-def restart_font_cache():
-    if os.name == 'nt':
-        import subprocess
-        subprocess.run(['sc', 'start', 'FontCache'], capture_output=True)
+def move_aside(path):
+    """Windows keeps a TTF open after the game has loaded it with AddFontResource, until the user
+    signs out. Such a file cannot be overwritten or deleted, but it can be renamed. Rename it out
+    of the way and delete it now if possible, otherwise when Windows restarts."""
+    for n in range(1, 1000):
+        aside = path.with_name(f'{path.name}.tle-old-{n}')
+        if not aside.exists():
+            break
+    os.rename(path, aside)
+    try:
+        aside.unlink()
+    except PermissionError:
+        if os.name == 'nt':
+            import ctypes
+            ctypes.windll.kernel32.MoveFileExW(str(aside), None, 4)  # MOVEFILE_DELAY_UNTIL_REBOOT
+        print(f'{path.name} is held by Windows; the old copy is {aside.name} and is removed at restart')
 
 
 def copy_atomic(src, dst):
@@ -99,16 +92,12 @@ def copy_atomic(src, dst):
     try:
         os.replace(tmp, dst)
     except PermissionError:
-        if not release_font(dst):
-            tmp.unlink(missing_ok=True)
-            raise
         try:
+            move_aside(dst)
             os.replace(tmp, dst)
-        except PermissionError:
+        except OSError:
             tmp.unlink(missing_ok=True)
-            raise SystemExit(f'{dst} is still in use; close the game, or restart Windows and retry')
-        finally:
-            restart_font_cache()
+            raise SystemExit(f'{dst} is in use; close the game and retry')
 
 
 def install(game, payload_root):
@@ -179,12 +168,7 @@ def uninstall(game, payload_root):
                 try:
                     target.unlink()
                 except PermissionError:
-                    if not release_font(target):
-                        raise
-                    try:
-                        target.unlink()
-                    finally:
-                        restart_font_cache()
+                    move_aside(target)
             restored += 1
             continue
         src = backup / safe_rel(rel)
