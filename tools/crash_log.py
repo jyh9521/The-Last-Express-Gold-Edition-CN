@@ -8,6 +8,9 @@ reproduce the problem. The script ends when the game exits. Detaching is automat
 keeps running if the script is closed first.
 
   python tools/crash_log.py                 # wait for the game and attach
+  python tools/crash_log.py --start GAMEDIR # start the game itself under the debugger, so a
+                                            # crash during start-up is recorded too (Steam must
+                                            # be running; steam_appid.txt is added for the run)
   python tools/crash_log.py --launch EXE    # start a program under the debugger (self-test)
 
 It also traces the subtitle system of build 911634 (which sound asked for a subtitle, whether
@@ -273,13 +276,13 @@ class Session:
 
     trace_on = True
 
-    def run(self, pid=None, launch=None):
+    def run(self, pid=None, launch=None, cwd=None):
         if launch:
             si = STARTUPINFO()
             si.cb = ctypes.sizeof(si)
             pi = PROCESS_INFORMATION()
             if not k32.CreateProcessW(None, ctypes.create_unicode_buffer(launch), None, None, False,
-                                      0x2, None, None, ctypes.byref(si), ctypes.byref(pi)):
+                                      0x2, None, cwd, ctypes.byref(si), ctypes.byref(pi)):
                 raise SystemExit(f'CreateProcess failed: {ctypes.get_last_error()}')
             pid = pi.pid
         elif not k32.DebugActiveProcess(pid):
@@ -323,6 +326,7 @@ def find_pid(name):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--launch', help='start this command line under the debugger instead')
+    ap.add_argument('--start', metavar='GAMEDIR', help='start the game from this folder')
     args = ap.parse_args(argv)
     if os.name != 'nt':
         raise SystemExit('Windows only')
@@ -344,7 +348,18 @@ def main(argv=None):
     LOG.parent.mkdir(exist_ok=True)
     with open(LOG, 'w', encoding='utf-8') as out:
         s = Session(out)
-        if args.launch:
+        if args.start:
+            gdir = Path(args.start)
+            appid = gdir / 'steam_appid.txt'
+            added = not appid.exists()
+            if added:
+                appid.write_text('252710', encoding='ascii')  # no relaunch through Steam
+            try:
+                s.run(launch=f'"{gdir / GAME}"', cwd=str(gdir))
+            finally:
+                if added:
+                    appid.unlink(missing_ok=True)
+        elif args.launch:
             s.run(launch=args.launch)
         else:
             print(f'waiting for {GAME}; start the game from Steam now (Ctrl+C to cancel)')
