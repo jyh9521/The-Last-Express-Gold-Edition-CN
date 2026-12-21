@@ -24,10 +24,12 @@ import json
 import math
 
 STYLE_DEFAULTS = {
-    'hand': {'wobble': 0.6, 'lead': 1.0, 'blur': 0.5, 'strength': 0.92},
-    'type': {'wobble': 0.25, 'lead': 1.0, 'blur': 0.45, 'strength': 0.9},
-    'print': {'wobble': 0.0, 'lead': 1.0, 'blur': 0.35, 'strength': 0.95},
-    'plain': {'wobble': 0.0, 'lead': 1.0, 'blur': 0.4, 'strength': 0.92},
+    # typed and printed text: the game's images are sharpened, letters solid and crisp, so
+    # the Chinese is not blurred but deepened (gamma) and given the same unsharp mask
+    'hand': {'wobble': 0.6, 'lead': 1.0, 'blur': 0.25, 'strength': 0.95, 'gamma': 0.85, 'sharpen': 0.5},
+    'type': {'wobble': 0.25, 'lead': 1.0, 'blur': 0.0, 'strength': 1.0, 'gamma': 0.8, 'sharpen': 0.7},
+    'print': {'wobble': 0.0, 'lead': 1.0, 'blur': 0.0, 'strength': 1.0, 'gamma': 0.8, 'sharpen': 0.7},
+    'plain': {'wobble': 0.0, 'lead': 1.0, 'blur': 0.0, 'strength': 1.0, 'gamma': 0.8, 'sharpen': 0.7},
 }
 NO_LINE_START = '，。、；：！？”’）》」』…—·'
 NO_LINE_END = '“‘（《「『'
@@ -236,7 +238,7 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
         ink = img[rect[1]:rect[3], rect[0]:rect[2]][sel] if sel.any() else None
         if ink is not None and len(ink):
             gi = ink.mean(1)
-            ink = ink[gi <= np.percentile(gi, 30)].mean(0)
+            ink = ink[gi <= np.percentile(gi, 12)].mean(0)
         fit = None
         if blk.get('fit'):
             # one typed or written line: its slope and centre from the strokes themselves
@@ -374,7 +376,7 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
                 clean[by0:by1, bx0:bx1] = np.array(layout['solid'][::-1], np.float32)
     out = clean
     style = dict(STYLE_DEFAULTS[layout.get('style', 'hand')])
-    style.update({k: layout[k] for k in ('blur', 'strength') if k in layout})
+    style.update({k: layout[k] for k in ('blur', 'strength', 'sharpen', 'gamma') if k in layout})
     for blk, slots, ink_bgr, fit in plans:
         text = texts.get(blk['id'])
         if not text:
@@ -558,17 +560,28 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
             for j in range(1, n + 1):
                 pts.append((sx0 - 2 + (sx1 - sx0 + 4) * j / n, sy + rng.normal(0, 1.0) - 0.6 * j / n))
             d.line(pts, fill=255, width=max(1, round(size / 11)), joint='curve')
-        if blk.get('bold', layout.get('bold', 0)):
+        bold = blk.get('bold', layout.get('bold', 0))
+        if bold and style.get('sharpen'):
+            # typed and printed text: a fake bold as in typesetting, the glyph overprinted
+            # one pixel to the right (a 3x3 dilation fills in the counters of small Chinese)
+            cov = np.asarray(layer, np.float32) / 255
+            cov = np.maximum(cov, np.roll(cov, 1, axis=1) * min(1.0, bold * 2))
+        elif bold:
             from PIL import ImageFilter
-            layer = Image.blend(layer, layer.filter(ImageFilter.MaxFilter(3)), blk.get('bold', layout.get('bold')))
-        cov = np.asarray(layer, np.float32) / 255
+            layer = Image.blend(layer, layer.filter(ImageFilter.MaxFilter(3)), bold)
+            cov = np.asarray(layer, np.float32) / 255
+        else:
+            cov = np.asarray(layer, np.float32) / 255
         angle = fit[2] if fit else blk.get('angle')
         if angle:
             cx, cy = (fit[0], fit[1]) if fit else ((x0 + x1) / 2, (y0 + y1) / 2)
             M = cv2.getRotationMatrix2D((cx, cy), -angle, 1.0)
             cov = cv2.warpAffine(cov, M, (w, h), flags=cv2.INTER_LINEAR)
-        cov = cv2.GaussianBlur(cov, (0, 0), style['blur'])
-        cov *= style['strength']
+        if style['blur']:
+            cov = cv2.GaussianBlur(cov, (0, 0), style['blur'])
+        if style.get('sharpen'):
+            cov = np.clip(cov + style['sharpen'] * (cov - cv2.GaussianBlur(cov, (0, 0), 1.0)), 0, 1)
+        cov = cov ** style.get('gamma', 1.0) * style['strength']
         out = out * (1 - cov[..., None]) + colour[None, None, :] * cov[..., None]
     for mark in layout.get('marks', []):
         out = draw_mark(out, mark)
