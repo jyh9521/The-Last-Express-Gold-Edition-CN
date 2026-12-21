@@ -20,6 +20,7 @@ Styles: 'hand' (handwriting font, slight per-character wobble), 'type' (typewrit
 pitch, uneven ink), 'print' (newspaper type), 'plain' (no wobble).
 """
 
+import json
 import math
 
 STYLE_DEFAULTS = {
@@ -51,17 +52,31 @@ def paper_region(gray, level, kernel=5, inset=2):
     return region > 0
 
 
-def ink_mask(gray, rect, thresh=0.16, kernel=11, paper_min=0, max_comp_w=None, ink_max=255, grow_back=3):
+def ink_mask(gray, rect, thresh=0.16, kernel=11, paper_min=0, max_comp_w=None, ink_max=255, grow_back=3, weak=None,
+             bg='close'):
     """Strokes inside rect: darker than the local paper by `thresh` (relative). With
     `paper_min`, only on the paper sheet (see paper_region). Connected pieces wider than
     `max_comp_w` (a fraction of the rect width: ruled lines) are left alone."""
     cv2, np = _np()
     x0, y0, x1, y1 = rect = [int(round(v)) for v in rect]
-    close = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel, kernel)))
-    paper = cv2.GaussianBlur(close, (0, 0), 3)
+    if bg == 'median':
+        # a textured ground (marbling with bright veins): its median, not its brightest
+        # parts, is what the letters are darker than
+        paper = cv2.medianBlur(np.clip(gray, 0, 255).astype(np.uint8), kernel | 1).astype(np.float32)
+    else:
+        close = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel, kernel)))
+        paper = cv2.GaussianBlur(close, (0, 0), 3)
     dark = (paper - gray) / np.maximum(paper, 1)
     m = np.zeros(gray.shape, bool)
     m[y0:y1, x0:x1] = (dark[y0:y1, x0:x1] > thresh) & (gray[y0:y1, x0:x1] <= ink_max)
+    if weak is not None:
+        # soft stroke edges on a busy background: take the clearly dark strokes, then
+        # grow them into fainter dark pixels next to them (not into the background's own
+        # dark patches further away)
+        soft = np.zeros_like(m)
+        soft[y0:y1, x0:x1] = dark[y0:y1, x0:x1] > weak
+        for _ in range(grow_back):
+            m |= (cv2.dilate(m.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & soft
     if paper_min:
         weak = m.copy()
         m &= paper_region(gray, paper_min)
@@ -167,9 +182,17 @@ def render(img, layout, texts, fonts_dir, seed=1):
     total = np.zeros((h, w), bool)
     plans = []
     fills = []          # (pixels to repaint, image to take the paper from)
+    no_relight = np.zeros(gray.shape, bool)
     k = layout.get('kernel', 11)
     for blk in layout['blocks']:
         region = None
+        if blk.get('warp') and not blk.get('poly') and not blk.get('rect'):
+            # erase a little beyond the curves (they run along the ink's own edges)
+            m_ = blk['warp'].get('margin', 4)
+            tp, bt = blk['warp']['top'], blk['warp']['bottom']
+            blk['poly'] = ([[tp[0][0] - m_, tp[0][1] - m_]] + [[x, y - m_] for x, y in tp[1:-1]] + [[tp[-1][0] + m_, tp[-1][1] - m_]]
+                           + [[bt[-1][0] + m_, bt[-1][1] + m_ + 2]] + [[x, y + m_ + 2] for x, y in bt[-2:0:-1]]
+                           + [[bt[0][0] - m_, bt[0][1] + m_ + 2]])   # descenders hang lower
         if blk.get('poly'):
             # a paper strip or card: everything darker than its own paper is ink; what lies
             # outside the polygon (table, other strips) never takes part
@@ -191,7 +214,9 @@ def render(img, layout, texts, fonts_dir, seed=1):
                         blk.get('paper_min', layout.get('paper_min', 0)),
                         blk.get('max_comp_w', layout.get('max_comp_w')),
                         blk.get('ink_max', layout.get('ink_max', 255)),
-                        blk.get('grow_back', layout.get('grow_back', 3)))
+                        blk.get('grow_back', layout.get('grow_back', 3)),
+                        blk.get('weak', layout.get('weak')),
+                        blk.get('bg', layout.get('bg', 'close')))
         if region is not None:
             m &= region
         keep = blk.get('keep_lines', layout.get('keep_lines'))
@@ -231,7 +256,9 @@ def render(img, layout, texts, fonts_dir, seed=1):
         for ex in blk.get('erase', []):
             em, _ = ink_mask(gray, ex, blk.get('erase_thresh', 0.08), blk.get('kernel', k))
             rep |= cv2.dilate(em.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
-        fills.append((rep, src, blk.get('fill')))
+        fills.append((rep, src, blk.get('fill'), blk.get('close_shape')))
+        if not blk.get('relight', True):
+            no_relight |= rep
         total |= rep
     for rect in layout.get('clear', []):
         # page areas where every mark goes (stray strokes outside the text blocks:
@@ -241,7 +268,7 @@ def render(img, layout, texts, fonts_dir, seed=1):
         rep = cv2.dilate(cm.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=layout.get('grow', 1)) > 0
         if layout.get('paper_min'):
             rep &= paper_region(gray, layout['paper_min'], inset=0)
-        fills.append((rep, img, None))
+        fills.append((rep, img, None, None))
         total |= rep
     dil = total.astype(np.uint8) * 255
     sel = total
@@ -253,11 +280,26 @@ def render(img, layout, texts, fonts_dir, seed=1):
         clean = cv2.inpaint(img, dil, 4, cv2.INPAINT_TELEA).astype(np.float32)
     else:
         clean = img.astype(np.float32)
+    if layout.get('fill') == 'patch':
+        # textured surfaces (a marbled book cover): grow the texture into the holes patch
+        # by patch from the best-matching clean spot inside `patch_from` (exemplar-based
+        # inpainting), so the marbling carries on instead of being smeared
+        allow = np.ones(gray.shape, np.uint8)
+        if layout.get('patch_from'):
+            allow = np.zeros(gray.shape, np.uint8)
+            cv2.fillPoly(allow, [np.array(layout['patch_from'], np.int32)], 1)
+        halo = cv2.dilate(dil, np.ones((5, 5), np.uint8)) > 0     # the strokes' soft edges too
+        clean = exemplar_fill(img, halo, allow > 0, layout.get('patch', 9)).astype(np.float32)
     kk = k + 2
-    for rep, src, how in fills:
-        if not telea or how == 'close':
-                closed = cv2.morphologyEx(src, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kk, kk)))
-                closed = cv2.GaussianBlur(closed.astype(np.float32), (0, 0), 1.2)
+    for rep, src, how, shape in fills:
+        if (not telea and layout.get('fill') != 'patch') or how == 'close':
+                # close_shape [w, h]: a flat element for a line of writing on paper whose
+                # light changes fast across the line (a strip in shadow): the strokes are
+                # lifted to the paper beside them on the same row, not above or below
+                se = (cv2.getStructuringElement(cv2.MORPH_RECT, tuple(shape)) if shape
+                      else cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kk, kk)))
+                closed = cv2.morphologyEx(src, cv2.MORPH_CLOSE, se)
+                closed = cv2.GaussianBlur(closed.astype(np.float32), (0, 0), layout.get('smooth', 1.2))
                 clean[rep] = closed[rep]
     # the fill above can come out lighter or darker than the paper round it (closing picks
     # the brighter neighbours, telea drags in nearby ink and JPEG ringing gives it a green
@@ -279,7 +321,17 @@ def render(img, layout, texts, fonts_dir, seed=1):
     light = np.maximum(normconv(f32.mean(2, keepdims=True).repeat(3, 2), (40, 14)), 1)
     refl = normconv(f32 / light, (40, 14, 6, 2.5))
     detail = clean - cv2.GaussianBlur(clean, (0, 0), 2.5)
-    clean = np.where(sel[..., None], refl * light + detail * 0.5, clean)
+    if layout.get('relight', layout.get('fill') != 'patch'):
+        est = refl * light
+        # the paper right next to the old strokes is often a little darker than the clean
+        # paper the estimate comes from (the ink's blur); match the fill to that rim so
+        # filled lines don't show up as lighter bands
+        rim = (cv2.dilate(sel.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0) & ~sel & (keep > 0)
+        ratio = np.clip(f32 / np.maximum(est, 1), 0.7, 1.3)
+        wr = cv2.GaussianBlur(rim.astype(np.float32), (0, 0), 5)
+        corr = cv2.GaussianBlur(ratio * rim[..., None], (0, 0), 5) / np.maximum(wr, 1e-3)[..., None]
+        corr = np.where((wr > 0.02)[..., None], corr, 1.0) if layout.get('rim') else 1.0
+        clean = np.where((sel & ~no_relight)[..., None], est * corr + detail * 0.5, clean)
     # the repaired strokes get the paper's own grain back: noise with the same fine-detail
     # strength (relative to brightness) as the untouched paper next to them
     noise = cv2.GaussianBlur(rng.normal(0, 1, gray.shape).astype(np.float32), (0, 0), 0.7)
@@ -307,6 +359,15 @@ def render(img, layout, texts, fonts_dir, seed=1):
         font_path = str(fonts_dir / blk.get('font', layout['font']))
         colour = blk.get('ink') or layout.get('ink')
         colour = np.array(colour[::-1], np.float32) if colour else (ink_bgr if ink_bgr is not None else np.array([30, 30, 30], np.float32))
+        if blk.get('from'):
+            cov = sheet_text(blk, text, fonts_dir, (h, w), seed)
+            colour = np.array((blk.get('ink') or text['layout'].get('ink') or [30, 30, 30])[::-1], np.float32)
+            out = out * (1 - cov[..., None]) + colour[None, None, :] * cov[..., None]
+            continue
+        if blk.get('warp'):
+            cov = warped_text(layout, blk, text, fonts_dir, (h, w), seed)
+            out = out * (1 - cov[..., None]) + colour[None, None, :] * cov[..., None]
+            continue
         x0, y0, x1, y1 = blk['rect']
         if fit:
             hh = blk.get('size', 12)
@@ -366,9 +427,10 @@ def render(img, layout, texts, fonts_dir, seed=1):
             # with `para_gap` empty lines between them; the largest size from `size` down
             # that fits the block is used
             size = blk.get('size', 14)
+            pitch_set = None
             while True:
                 font = load_font(font_path, size, blk.get('weight', layout.get('weight')))
-                pitch = size * blk.get('lead', 1.35)
+                pitch = pitch_set or size * blk.get('lead', 1.35)
                 lines, slots_use = [], []
                 yc = y0 + size / 2 + blk.get('top', 0)
                 for pi, para in enumerate(text.split('\n')):
@@ -381,6 +443,12 @@ def render(img, layout, texts, fonts_dir, seed=1):
                         slots_use.append((yc - size / 2, yc + size / 2, sx, x1))
                         yc += pitch
                 if yc - pitch + size / 2 <= y1 or size <= 8:
+                    if blk.get('vfill') and pitch_set is None and len(lines) > 1:
+                        # a book page: open the line pitch so the last line sits on the
+                        # bottom of the block, as the original page is filled to the foot
+                        used = (yc - pitch) - (y0 + size / 2 + blk.get('top', 0))
+                        pitch_set = pitch * (y1 - size / 2 - (y0 + size / 2 + blk.get('top', 0))) / max(used, 1)
+                        continue
                     break
                 size -= 1
         else:
@@ -475,6 +543,148 @@ def render(img, layout, texts, fonts_dir, seed=1):
     for mark in layout.get('marks', []):
         out = draw_mark(out, mark)
     return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def exemplar_fill(img, hole, allow, patch=9, seed=1):
+    """Fill `hole` by copying patches of the image from where `allow` is true: the hole
+    edge with the most known neighbours first, each time the best match (masked squared
+    difference) among fully known patches."""
+    cv2, np = _np()
+    rng = np.random.default_rng(seed)
+    img = img.copy()
+    hole = hole.copy()
+    h, w = hole.shape
+    r = patch // 2
+    ys, xs = np.nonzero(allow)
+    sy0, sy1, sx0, sx1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    src_ok0 = allow & ~hole
+    # candidate centres: the whole patch inside the allowed, known area
+    cand = cv2.erode(src_ok0.astype(np.uint8), np.ones((patch, patch), np.uint8))[sy0:sy1, sx0:sx1]
+    big = np.float32(1e12)
+    kernel = np.ones((patch, patch), np.float32)
+    while hole.any():
+        known = (~hole).astype(np.float32)
+        conf = cv2.filter2D(known, -1, kernel / kernel.size, borderType=cv2.BORDER_CONSTANT)
+        front = hole & (cv2.dilate((~hole).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+        fy, fx = np.nonzero(front)
+        if not len(fy):
+            break
+        k = int(np.argmax(conf[fy, fx]))
+        cy, cx = int(np.clip(fy[k], r, h - r - 1)), int(np.clip(fx[k], r, w - r - 1))
+        tpl = img[cy - r:cy + r + 1, cx - r:cx + r + 1].astype(np.float32)
+        msk = np.repeat(known[cy - r:cy + r + 1, cx - r:cx + r + 1, None], 3, 2)
+        area = img[sy0:sy1, sx0:sx1].astype(np.float32)
+        ssd = cv2.matchTemplate(area, tpl, cv2.TM_SQDIFF, mask=msk)
+        ok = cand[r:r + ssd.shape[0], r:r + ssd.shape[1]] > 0
+        ssd = np.where(ok, ssd, big)
+        # pick at random among the near-best matches: always taking the single best
+        # one keeps choosing the smoothest patch and the texture goes flat
+        flat = ssd.ravel()
+        best = np.argpartition(flat, 8)[:8]
+        best = best[flat[best] <= flat[best].min() * 1.6 + 1]
+        by, bx = np.unravel_index(int(rng.choice(best)), ssd.shape)
+        src = img[sy0 + by:sy0 + by + patch, sx0 + bx:sx0 + bx + patch]
+        tgt_hole = hole[cy - r:cy + r + 1, cx - r:cx + r + 1]
+        img[cy - r:cy + r + 1, cx - r:cx + r + 1][tgt_hole] = src[tgt_hole]
+        hole[cy - r:cy + r + 1, cx - r:cx + r + 1] = False
+    return img
+
+
+def _resample(poly, n):
+    """n + 1 points spaced evenly along a polyline."""
+    import numpy as np
+    p = np.asarray(poly, np.float64)
+    seg = np.hypot(*np.diff(p, axis=0).T)
+    t = np.concatenate([[0], np.cumsum(seg)])
+    want = np.linspace(0, t[-1], n + 1)
+    return np.column_stack([np.interp(want, t, p[:, 0]), np.interp(want, t, p[:, 1])]), t[-1]
+
+
+WARP_SCALE = 2
+WARP_KEYS = ('size', 'indent', 'para_indent', 'top', 'dy')  # lengths scaled with the sheet
+
+
+def warped_text(layout, blk, text, fonts_dir, shape, seed, strips=32):
+    """Text on a curved or slanted page (an open book): set flat on a blank sheet at twice
+    the size, then bend onto the page between the `warp` curves: `top` and `bottom` are
+    polylines left to right along the top of the first line and the bottom of the last;
+    the sides are the straight lines joining their ends. Returns the ink coverage (0..1)."""
+    cv2, np = _np()
+    top, ltop = _resample(blk['warp']['top'], strips)
+    bot, lbot = _resample(blk['warp']['bottom'], strips)
+    fw = int(round((ltop + lbot) / 2 * WARP_SCALE))
+    fh = int(round((np.hypot(*(bot[0] - top[0])) + np.hypot(*(bot[-1] - top[-1]))) / 2 * WARP_SCALE))
+    if blk['warp'].get('sheet'):
+        # a sheet of another shape is stretched to fit: tall condensed lettering on a cover
+        fw, fh = (int(round(v * WARP_SCALE)) for v in blk['warp']['sheet'])
+    sub = {k: v for k, v in blk.items() if k not in ('warp', 'poly', 'rect', 'erase', 'id')}
+    for key in WARP_KEYS:
+        if key in sub:
+            sub[key] = sub[key] * WARP_SCALE
+    if 'lines' in sub:
+        sub['lines'] = [[v * WARP_SCALE for v in ln] for ln in sub['lines']]
+    sub.update(id='t', rect=[0, 0, fw, fh])
+    flat_layout = {k: v for k, v in layout.items() if k not in ('blocks', 'clear', 'marks', 'paper_min', 'fill')}
+    flat_layout.update(blocks=[sub], ink=[0, 0, 0], grain=0)
+    flat = render(np.full((fh, fw, 3), 255, np.uint8), flat_layout, {'t': text}, fonts_dir, seed)
+    cov_flat = cv2.GaussianBlur(1 - flat.astype(np.float32).mean(2) / 255, (0, 0), 0.6 * WARP_SCALE / 2)
+    h, w = shape
+    cov = np.zeros((h, w), np.float32)
+    us = np.linspace(0, fw, strips + 1)
+    for i in range(strips):
+        src = np.float32([[us[i], 0], [us[i + 1], 0], [us[i + 1], fh], [us[i], fh]])
+        dst = np.float32([top[i], top[i + 1], bot[i + 1], bot[i]])
+        M = cv2.getPerspectiveTransform(src, dst)
+        piece = cv2.warpPerspective(cov_flat, M, (w, h), flags=cv2.INTER_LINEAR)
+        mask = np.zeros((h, w), np.uint8)
+        cv2.fillConvexPoly(mask, np.round(dst + [[-.5, 0], [.5, 0], [.5, 0], [-.5, 0]]).astype(np.int32), 1)
+        cov = np.where(mask > 0, np.maximum(cov, piece), cov)
+    return cov
+
+
+def sheet_text(blk, other, fonts_dir, shape, seed):
+    """Another page's document seen in this picture (lying in a box, at an angle): its
+    Chinese is set exactly as on that page, on a blank sheet of that page's size, and
+    mapped here by the 3x3 homography `H` (that page's pixels to this picture's); `clip`
+    keeps only the part of the sheet that is visible. Returns the ink coverage."""
+    cv2, np = _np()
+    lay = other['layout']
+    size = blk.get('sheet', [476, 476])
+    s = WARP_SCALE
+    flat_layout = {k: v for k, v in lay.items() if k not in ('clear', 'marks', 'paper_min', 'fill')}
+    blocks = []
+    for b in lay['blocks']:
+        if blk.get('only') and b['id'] not in blk['only']:
+            continue
+        b = json.loads(json.dumps(b))
+        for key in WARP_KEYS:
+            if key in b:
+                b[key] = b[key] * s
+        for key in ('rect',):
+            if key in b:
+                b[key] = [v * s for v in b[key]]
+        if 'lines' in b:
+            b['lines'] = [[v * s for v in ln] for ln in b['lines']]
+        blocks.append(b)
+    flat_layout.update(blocks=blocks, ink=[0, 0, 0], grain=0)
+    flat = render(np.full((size[1] * s, size[0] * s, 3), 255, np.uint8), flat_layout, other['texts'], fonts_dir, seed)
+    cov_flat = 1 - flat.astype(np.float32).mean(2) / 255
+    if blk.get('thicken'):      # small far-off type reads bolder than the close-up's
+        n = int(blk['thicken'])
+        cov_flat = cv2.dilate(cov_flat, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)))
+    H = np.array(blk['H'], np.float64).reshape(3, 3) @ np.diag([1 / s, 1 / s, 1])
+    h, w = shape
+    # strong minification: blur first so thin strokes don't break up
+    scale = float(np.sqrt(abs(np.linalg.det(H[:2, :2]))))
+    if scale < 1:
+        cov_flat = cv2.GaussianBlur(cov_flat, (0, 0), 0.45 / scale)
+    cov = cv2.warpPerspective(cov_flat, H, (w, h), flags=cv2.INTER_LINEAR)
+    cov *= blk.get('strength', 1.0)
+    if blk.get('clip'):
+        m = np.zeros((h, w), np.uint8)
+        cv2.fillPoly(m, [np.array(blk['clip'], np.int32)], 1)
+        cov *= m
+    return cov
 
 
 def smooth(points, steps=12):

@@ -126,6 +126,20 @@ def layout_pages():
     return json.loads(path.read_text(encoding='utf-8'))['pages']
 
 
+def page_texts(name, spec, targets, pages):
+    """The Chinese for each block of a page. A block that shows another page's document
+    (`from`, seen at an angle in a wider shot) gets that page's layout and texts."""
+    texts = {}
+    for b in spec['blocks']:
+        if b.get('from'):
+            other = pages[b['from']]
+            texts[b['id']] = {'layout': other,
+                              'texts': {o['id']: targets.get(f'bg:{b["from"]}:{o["id"]}') for o in other['blocks']}}
+        else:
+            texts[b['id']] = targets.get(f'bg:{name}:{b["id"]}')
+    return texts
+
+
 def document_page(jpeg, spec, texts):
     import cv2
     import numpy as np
@@ -149,8 +163,9 @@ def build_pages(gdir, voice_targets, bg_targets=None):
     out = {}
     bg_targets = bg_targets or {}
     with zipfile.ZipFile(gdir / BG_ZIP) as z:
-        for name, spec in sorted(layout_pages().items()):
-            texts = {b['id']: bg_targets.get(f'bg:{name}:{b["id"]}') for b in spec['blocks']}
+        pages = layout_pages()
+        for name, spec in sorted(pages.items()):
+            texts = page_texts(name, spec, bg_targets, pages)
             if not any(texts.values()):
                 continue
             entry = f'EN/{name}.BG'

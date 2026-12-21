@@ -38,6 +38,8 @@ def main(argv=None):
     fresh, missing = [], []
     for name, page in sorted(layout['pages'].items()):
         for blk in page['blocks']:
+            if blk.get('from'):
+                continue        # the same document seen elsewhere: uses that page's text
             text = src.get(name, {}).get(blk['id'])
             if text is None:
                 missing.append(f'{name}:{blk["id"]}')
