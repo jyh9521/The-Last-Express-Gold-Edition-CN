@@ -9,6 +9,9 @@ keeps running if the script is closed first.
 
   python tools/crash_log.py                 # wait for the game and attach
   python tools/crash_log.py --launch EXE    # start a program under the debugger (self-test)
+
+It also traces the subtitle system of build 911634 (which sound asked for a subtitle, whether
+an SBE file was found, which cue was shown at what time), using breakpoints at TRACE below.
 """
 
 import argparse
@@ -85,6 +88,18 @@ class PROCESS_INFORMATION(ctypes.Structure):
                 ('pid', wintypes.DWORD), ('tid', wintypes.DWORD)]
 
 
+SINGLE_STEPS = {0x80000004, 0x4000001E}
+
+# address -> (label, what to log); see docs/TECHNICAL.md for these routines
+TRACE = {
+    0x4EFA20: 'subtitle requested',   # Subtitle ctor: [esp+4] name, [esp+8] sound slot
+    0x4EFAE4: 'no SBE file',          # esi = subtitle (name at +0)
+    0x4EFB90: 'subtitle loaded',      # ecx = subtitle
+    0x4EFCEA: 'cue shown',            # esi = subtitle, edi = cue index, ecx = time, edx = cue
+    0x4EFD05: 'all cues passed',      # esi = subtitle
+    0x4EFB00: 'subtitle deleted',     # ecx = subtitle
+}
+
 # WOW64_CONTEXT offsets of the integer and control registers
 REGS = [('eax', 176), ('ebx', 164), ('ecx', 172), ('edx', 168), ('esi', 160), ('edi', 156),
         ('ebp', 180), ('esp', 196), ('eip', 184)]
@@ -96,6 +111,9 @@ class Session:
         self.proc = None
         self.mods = {}  # base -> (name, size)
         self.wow64 = True
+        self.trace = {}     # address -> original byte, while armed
+        self.rearm = {}     # thread id -> address to re-arm after a single step
+        self.attached = False
 
     def log(self, text=''):
         self.out.write(text + '\n')
@@ -143,10 +161,85 @@ class Session:
             return {}
         return {n: int.from_bytes(ctx.raw[o:o + 4], 'little') for n, o in REGS}
 
+    def write(self, addr, data):
+        old = wintypes.DWORD()
+        k32.VirtualProtectEx(self.proc, ctypes.c_void_p(addr), len(data), 0x40, ctypes.byref(old))
+        n = ctypes.c_size_t()
+        k32.WriteProcessMemory(self.proc, ctypes.c_void_p(addr), data, len(data), ctypes.byref(n))
+        k32.VirtualProtectEx(self.proc, ctypes.c_void_p(addr), len(data), old.value,
+                             ctypes.byref(old))
+        k32.FlushInstructionCache(self.proc, ctypes.c_void_p(addr), len(data))
+
+    def arm(self):
+        exe = [b for b, (n, _s) in self.mods.items() if n.lower() == GAME.lower()]
+        if exe != [0x400000]:
+            self.log('trace: game image not at 0x400000; subtitle trace off')
+            return
+        for addr in TRACE:
+            orig = self.read(addr, 1)
+            if orig and orig != b'\xcc':
+                self.trace[addr] = orig
+                self.write(addr, b'\xcc')
+        self.log(f'trace: {len(self.trace)} breakpoints armed')
+
+    def thread_ctx(self, tid, regs=None):
+        h = k32.OpenThread(0x1FFFFF, False, tid)
+        ctx = ctypes.create_string_buffer(716)
+        ctypes.memmove(ctx, (0x10007).to_bytes(4, 'little'), 4)
+        k32.Wow64GetThreadContext(h, ctx)
+        if regs is not None:
+            raw = bytearray(ctx.raw)
+            for off, val in regs.items():
+                raw[off:off + 4] = (val & 0xFFFFFFFF).to_bytes(4, 'little')
+            ctypes.memmove(ctx, bytes(raw), 716)
+            k32.Wow64SetThreadContext(h, ctx)
+        k32.CloseHandle(h)
+        return ctx.raw
+
+    def u32(self, addr):
+        b = self.read(addr, 4)
+        return int.from_bytes(b, 'little') if len(b) == 4 else 0
+
+    def cstr(self, addr):
+        b = self.read(addr, 32)
+        return b.split(b'\0')[0].decode('latin-1')
+
+    def on_trace(self, tid, addr):
+        raw = self.thread_ctx(tid)
+        r = {n: int.from_bytes(raw[o:o + 4], 'little') for n, o in REGS}
+        label = TRACE[addr]
+        if addr == 0x4EFA20:
+            slot = self.u32(r['esp'] + 8)
+            info = (f'{self.cstr(self.u32(r["esp"] + 4))} slot flags={self.u32(slot):08x} '
+                    f'priority={self.u32(slot + 0x4C)}')
+        elif addr == 0x4EFCEA:
+            cue = self.read(r['edx'], 8)
+            info = (f'{self.cstr(r["esi"])} cue {r["edi"]} at time {r["ecx"]} '
+                    f'(start {int.from_bytes(cue[0:2], "little")} stop '
+                    f'{int.from_bytes(cue[2:4], "little")})')
+        elif addr in (0x4EFB90, 0x4EFB00):
+            info = self.cstr(r['ecx'])
+        else:
+            slot = self.u32(r['esi'] + 0x10)
+            info = f'{self.cstr(r["esi"])} time {self.u32(slot + 0x20) if slot else "?"}'
+        self.log(f'{time.strftime("%H:%M:%S")} [sub] {label}: {info}')
+        self.write(addr, self.trace[addr])
+        eflags = int.from_bytes(raw[192:196], 'little') | 0x100
+        self.thread_ctx(tid, {184: addr, 192: eflags})
+        self.rearm[tid] = addr
+
     def exception(self, ev):
         rec = ev.u.exc.rec
         code, addr, first = rec.code, rec.address or 0, ev.u.exc.first_chance
+        if code in BREAKPOINTS and addr in self.trace:
+            self.on_trace(ev.tid, addr)
+            return DBG_CONTINUE
+        if code in SINGLE_STEPS and ev.tid in self.rearm:
+            self.write(self.rearm.pop(ev.tid), b'\xcc')
+            return DBG_CONTINUE
         if code in BREAKPOINTS:
+            if not self.attached and self.trace_on:
+                self.attached = self.arm() is not False
             return DBG_CONTINUE
         if code in QUIET and first:
             self.log(f'[first chance] {QUIET[code]} at {addr:#x} {self.where(addr)}')
@@ -163,11 +256,11 @@ class Session:
             self.log(' '.join(f'{n}={v:08x}' for n, v in regs.items()))
             code_bytes = self.read(regs['eip'], 16)
             self.log(f'code at eip: {code_bytes.hex()}')
-            stack = self.read(regs['esp'], 4 * 96)
+            stack = self.read(regs['esp'], 4 * 512)
             for i in range(0, len(stack), 4):
                 v = int.from_bytes(stack[i:i + 4], 'little')
                 w = self.where(v)
-                if w or i < 64:
+                if w and (w.lower().startswith(GAME.lower()[:10]) or i < 1024) or i < 64:
                     self.log(f'  esp+{i:03x}: {v:08x} {w}')
         return DBG_EXCEPTION_NOT_HANDLED
 
@@ -177,6 +270,8 @@ class Session:
         raw = self.read(ods.data or 0, min(size, 4096))
         text = raw.decode('utf-16-le' if ods.unicode else 'utf-8', 'replace').rstrip('\0\r\n')
         self.log(f'[debug] {text}')
+
+    trace_on = True
 
     def run(self, pid=None, launch=None):
         if launch:
@@ -239,6 +334,12 @@ def main(argv=None):
     k32.GetFinalPathNameByHandleW.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD,
                                               wintypes.DWORD]
     k32.Wow64GetThreadContext.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+    k32.Wow64SetThreadContext.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+    k32.WriteProcessMemory.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p,
+                                       ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
+    k32.VirtualProtectEx.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_size_t,
+                                     wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+    k32.FlushInstructionCache.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_size_t]
     k32.CloseHandle.argtypes = [wintypes.HANDLE]
     LOG.parent.mkdir(exist_ok=True)
     with open(LOG, 'w', encoding='utf-8') as out:
