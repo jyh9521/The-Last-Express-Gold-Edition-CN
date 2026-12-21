@@ -180,58 +180,30 @@ def label_polys(paper, to_image):
 
 
 def force_mask(img, paper, to_image):
-    """Where to clear for the map labels (and the `force` items) in this image. A
-    letter-spaced label is cleared letter by letter: the roads and rivers that run
-    between its letters stay."""
-    import math
+    """Where to clear for the map labels (and the `force` items) in this image: each
+    label's whole band. Only the dark strokes inside it are taken off, and the roads and
+    rivers through it are drawn on again (clear_strokes), so a letter-spaced label needs
+    no cutting into letters (which missed thin letters in the vignette). 2 marks the big
+    letter-spaced names, 1 the other map labels, 3 the `force` items (cleared whole, as
+    the rest of the print)."""
     import cv2
     import numpy as np
     h, w = img.shape[:2]
-    g = img.astype(np.float32).mean(2)
-    light = cv2.GaussianBlur(cv2.medianBlur(g.astype(np.uint8), 15).astype(np.float32), (0, 0), 2)
-    dark = (light - g) / np.maximum(light, 4) > 0.2
-    m = np.zeros((h, w), bool)
+    m = np.zeros((h, w), np.uint8)
     for it in paper['items']:
         polys = label_polys({'items': [it]}, to_image)
         if not polys:
             continue
         pm = poly_mask((h, w), polys)
-        if it['kind'] != 'label' or not it.get('spread') or it.get('boxes'):
-            m |= pm
-            continue
-        # the band's axis in the image
-        x0, y0, x1, y1 = it.get('band', it['line'])
-        a = np.array(to_image(x0, y0), float)
-        b = np.array(to_image(x1, y1), float)
-        L = float(np.hypot(*(b - a))) or 1.0
-        u = (b - a) / L
-        ys, xs = np.nonzero(pm & dark)
-        if not len(xs):
-            continue
-        t = ((xs - a[0]) * u[0] + (ys - a[1]) * u[1])
-        lo = int(math.floor(t.min())) - 2
-        hist = np.bincount((t - lo).astype(int))
-        on = hist >= 2
-        # close small gaps inside a letter, then keep runs a letter wide
-        on = cv2.morphologyEx(on.astype(np.uint8)[None, :], cv2.MORPH_CLOSE, np.ones((1, 4), np.uint8))[0] > 0
-        runs, start = [], None
-        for i, v in enumerate(list(on) + [False]):
-            if v and start is None:
-                start = i
-            elif not v and start is not None:
-                if i - start >= 4:
-                    runs.append((start + lo - 2, i + lo + 2))
-                start = None
-        ty = ((xs - a[0]) * -u[1] + (ys - a[1]) * u[0])
-        sel = np.zeros(len(xs), bool)
-        for r0, r1 in runs:
-            sel |= (t >= r0) & (t < r1)
-        yy, xx = np.mgrid[0:h, 0:w]
-        T = (xx - a[0]) * u[0] + (yy - a[1]) * u[1]
-        keep_band = np.zeros((h, w), bool)
-        for r0, r1 in runs:
-            keep_band |= (T >= r0) & (T < r1)
-        m |= pm & keep_band
+        big = it['kind'] == 'label' and it.get('spread')
+        if big and not it.get('boxes'):
+            # the big letter-spaced names follow a curve along their band: widen it by a
+            # quarter of its thickness so no letter's end is left outside
+            pc = np.array(polys[0], np.float32)
+            th = 2 * cv2.contourArea(pc) / max(cv2.arcLength(pc, True), 1)
+            r = max(1, int(round(0.12 * th)))
+            pm = cv2.dilate(pm.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))) > 0
+        m[pm] = np.maximum(m[pm], 3 if it['kind'] != 'label' else 2 if big else 1)
     return m
 
 
@@ -409,6 +381,401 @@ def _paper_level(f, inside, win=12, step=4, q=80):
     return cv2.GaussianBlur(out, (0, 0), 3)
 
 
+def out_dir(comp, zc, end, towards):
+    """The direction a line comes in at `end` (y, x), from its pixels just outside the
+    label, pointing into the label (to the side of `towards`)."""
+    import cv2
+    import numpy as np
+    H, W = comp.shape
+    ey, ex = end
+    y0, y1, x0, x1 = max(ey - 9, 0), min(ey + 10, H), max(ex - 9, 0), min(ex + 10, W)
+    zd = cv2.dilate(zc, np.ones((3, 3), np.uint8)) > 0
+    yy, xx = np.nonzero(comp[y0:y1, x0:x1] & ~zd[y0:y1, x0:x1])
+    yy, xx = yy + y0, xx + x0
+    sel = (yy - ey) ** 2 + (xx - ex) ** 2 <= 81
+    if sel.sum() < 4:
+        return None
+    pts = np.stack([xx[sel], yy[sel]], 1).astype(np.float32)
+    _u, sv, vt = np.linalg.svd(pts - pts.mean(0), full_matrices=False)
+    d = vt[0]
+    return d if float(d @ towards) >= 0 else -d
+
+
+def _line_paths(dark, zone, big=None):
+    """The roads and rivers that cross a map label: in each dark shape that leaves the
+    label's area at two or more places, the cheapest paths between those places along
+    the middle of the shape (joined as a minimum spanning tree), where they run roughly
+    straight; a letter hanging off a line is not on them. Each path comes back as its
+    points (x, y) in the image and the line's width measured outside the label."""
+    import heapq
+    import math
+    import cv2
+    import numpy as np
+    h, w = dark.shape
+    found = []
+    z8 = zone.astype(np.uint8)
+    nz, zlab = cv2.connectedComponents(cv2.dilate(z8, np.ones((3, 3), np.uint8)), connectivity=8)
+    for zi in range(1, nz):
+        zc = (zlab == zi).astype(np.uint8)
+        ys, xs = np.nonzero(zc)
+        x0, x1 = max(xs.min() - 10, 0), min(xs.max() + 11, w)
+        y0, y1 = max(ys.min() - 10, 0), min(ys.max() + 11, h)
+        zc = zc[y0:y1, x0:x1]
+        # big letter-spaced names: the strokes of their letters are as thin as the roads,
+        # and a path would follow a letter's outline; roads are only carried across them
+        # as curves
+        bigz = big is not None and bool(big[y0:y1, x0:x1][zc > 0].any())
+        # the label's axis, when its box is long: a path that runs along it inside the
+        # box is the lettering itself (small italic letters touch each other and the road
+        # beside them), not a road
+        zy, zx = np.nonzero(zc)
+        zp = np.stack([zx, zy], 1).astype(np.float32)
+        _u, zsv, zvt = np.linalg.svd(zp - zp.mean(0), full_matrices=False)
+        axis = zvt[0] if zsv[0] > 2 * max(zsv[1], 1e-3) else None
+        zdt = cv2.distanceTransform(zc, cv2.DIST_L2, 3)
+        reg = cv2.dilate(zc, np.ones((17, 17), np.uint8)) > 0
+        band = (cv2.dilate(zc, np.ones((9, 9), np.uint8)) > 0) & ~(cv2.dilate(zc, np.ones((3, 3), np.uint8)) > 0)
+        d = dark[y0:y1, x0:x1] & reg
+        nc, clab = cv2.connectedComponents(d.astype(np.uint8), connectivity=8)
+        dt = cv2.distanceTransform(d.astype(np.uint8), cv2.DIST_L2, 3)
+        H, W = d.shape
+        for ci in range(1, nc):
+            comp = clab == ci
+            if not (comp & (zc > 0)).any():
+                continue
+            ne, elab = cv2.connectedComponents((comp & band).astype(np.uint8), connectivity=8)
+            exits = []
+            for e in range(1, ne):
+                ey, ex = np.nonzero(elab == e)
+                if len(ex) >= 2:
+                    k = int(np.argmax(dt[ey, ex]))
+                    exits.append((int(ey[k]), int(ex[k])))
+            if len(exits) < 2:
+                continue
+            cost = 1 + 1.5 / np.maximum(dt, 0.5)
+            if axis is not None:
+                # through the middle of a long label lies the lettering: dear, so a road
+                # along the label's edge is taken before a way along the letters
+                cost = cost + 3 * (zdt > 3)
+
+            def dijkstra(src):
+                dist = {src: 0.0}
+                prev = {}
+                q = [(0.0, src)]
+                while q:
+                    c, (y, x) = heapq.heappop(q)
+                    if c > dist.get((y, x), 1e18):
+                        continue
+                    for dy in (-1, 0, 1):
+                        for dx in (-1, 0, 1):
+                            if not dy and not dx:
+                                continue
+                            yy, xx = y + dy, x + dx
+                            if 0 <= yy < H and 0 <= xx < W and comp[yy, xx]:
+                                nc_ = c + (1.4142 if dx and dy else 1.0) * cost[yy, xx]
+                                if nc_ < dist.get((yy, xx), 1e18):
+                                    dist[(yy, xx)] = nc_
+                                    prev[(yy, xx)] = (y, x)
+                                    heapq.heappush(q, (nc_, (yy, xx)))
+                return dist, prev
+            runs = [dijkstra(e) for e in exits]
+            # minimum spanning tree over the exits
+            intree, edges = {0}, []
+            while len(intree) < len(exits):
+                best = None
+                for i in intree:
+                    for j in range(len(exits)):
+                        if j in intree:
+                            continue
+                        c = runs[i][0].get(exits[j])
+                        if c is not None and (best is None or c < best[0]):
+                            best = (c, i, j)
+                if best is None:
+                    break
+                intree.add(best[2])
+                edges.append(best[1:])
+            for i, j in edges:
+                prev = runs[i][1]
+                node, path = exits[j], [exits[j]]
+                while node != exits[i]:
+                    node = prev[node]
+                    path.append(node)
+                length = sum(math.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(path, path[1:]))
+                chord = math.hypot(exits[i][0] - exits[j][0], exits[i][1] - exits[j][1])
+                if length > 1.8 * chord + 4:
+                    continue
+                # a stretch running along a long label through the middle of it is the
+                # lettering: such a path is not a road (a road along the label's edge is)
+                along = 0
+                for k, (y, x) in enumerate(path):
+                    if axis is not None and zdt[y, x] > 3:
+                        a, b = path[max(k - 8, 0)], path[min(k + 8, len(path) - 1)]
+                        v = np.array([b[1] - a[1], b[0] - a[0]], np.float32)
+                        if abs(float(v @ axis)) > 0.8 * max(float(np.hypot(*v)), 1e-3):
+                            along += 1
+                outside = [dt[y, x] for y, x in path if not zc[y, x]]
+                width = float(np.clip(2 * np.median(outside), 1.0, 3.5)) if outside else 1.5
+                pa = np.array([exits[i][1], exits[i][0]], np.float32)
+                pb = np.array([exits[j][1], exits[j][0]], np.float32)
+                L = float(np.hypot(*(pb - pa)))
+                if L < 2:
+                    continue
+                pxy = np.array([(x, y) for y, x in path[::-1]], np.float32)
+                inside = [dt[y, x] for y, x in path if zc[y, x]]
+                # a path as thin inside the label as the line is outside follows the line
+                # (a river winding through a name); one through thicker strokes, or along
+                # the lettering, follows letters
+                thin = not inside or not outside or np.median(inside) <= 1.3 * np.median(outside) + 0.3
+                if along <= 6 and thin and not bigz:
+                    found.append((pxy + np.array([x0, y0], np.float32), width))
+                    continue
+                # otherwise the road is carried across as a smooth curve leaving each end in
+                # its own direction, when both ends come in heading for each other (two
+                # roads that only touch the same letter are not one road)
+                ta, tb = out_dir(comp, zc, exits[i], pb - pa), out_dir(comp, zc, exits[j], pa - pb)
+                if ta is None or tb is None:
+                    continue
+                u = (pb - pa) / L
+                # (a road under a name may turn a corner there: along a name only an end
+                # pointing away is refused)
+                lim = -0.2 if along > 6 else 0.45
+                if float(ta @ u) < lim or float(tb @ -u) < lim:
+                    continue
+                t = np.linspace(0, 1, max(8, int(L)))[:, None]
+                p1, p2 = pa + ta * L / 3, pb + tb * L / 3
+                bz = ((1 - t) ** 3) * pa + 3 * ((1 - t) ** 2) * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * pb
+                found.append((bz + np.array([x0, y0], np.float32), width))
+    return found
+
+
+def clear_strokes(out, orig, zone, big=None, seed=5):
+    """The letters inside `zone` (the map labels) taken off stroke by stroke: only the
+    dark strokes and their soft edge are replaced, each by the paper right beside it with
+    the paper's own grain, so the map's paper texture round them stays as printed (a
+    whole label box laid with one smooth colour shows as a pale patch). Returns the image
+    and the cleared pixels."""
+    import cv2
+    import numpy as np
+    f = orig.astype(np.float32)
+    g = f.mean(2)
+    g8 = np.clip(g, 0, 255).astype(np.uint8)
+    # the paper under the strokes: a closing a little wider than a stroke lifts them out
+    lt = cv2.morphologyEx(g8, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+    lt = np.maximum(cv2.GaussianBlur(lt.astype(np.float32), (0, 0), 1.5), 4)
+    dk = (lt - g) / lt
+    zone_d = cv2.dilate(zone.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    stroke = (dk > 0.1) & zone_d
+    hole = (cv2.dilate(stroke.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))) > 0) & zone_d
+    hole |= (dk > 0.06) & zone_d & (cv2.dilate(hole.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+    # the bright fringe the scan's sharpening left round the letters goes with them (left
+    # behind, it shows as a pale box where the word was)
+    # (the paper level to compare with: the paper well clear of any print)
+    near_print = cv2.dilate((dk > 0.1).astype(np.uint8), np.ones((11, 11), np.uint8)) > 0
+    pl = _normconv(g, (~near_print).astype(np.float32), ((24, 0), (12, 0.05)))
+    fringe = ((g > pl + 3) & (pl > 100) & zone_d
+              & (cv2.dilate(stroke.astype(np.uint8), np.ones((11, 11), np.uint8)) > 0))
+    hole |= fringe
+    paths = _line_paths(dk > 0.08, zone, big)
+    paper = ~(cv2.dilate((dk > 0.06).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & ~hole & ~((g > pl + 3) & (pl > 100))
+    near = _normconv(f, paper.astype(np.float32), ((8, 0), (4, 0.1), (2, 0.3)))
+    # where no clean paper lies near (a name squeezed against the map's frame), the
+    # paper under the strokes: a closing of the image a little wider than a stroke
+    ell = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+    fb = cv2.GaussianBlur(np.dstack([cv2.morphologyEx(np.clip(f[..., k], 0, 255).astype(np.uint8), cv2.MORPH_CLOSE, ell)
+                                     for k in range(3)]).astype(np.float32), (0, 0), 2)
+    sup = np.clip(cv2.GaussianBlur(paper.astype(np.float32), (0, 0), 8) / 0.05, 0, 1)[..., None]
+    near = near * sup + fb * (1 - sup)
+    # the grain: as strong, relative to brightness, as on the paper round the labels
+    base = cv2.GaussianBlur(g, (0, 0), 1.5)
+    ring = (cv2.dilate(zone.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0) & paper & (base > 40)
+    hp = ((g - base) / np.maximum(base, 4))[ring]
+    amount = min(0.05, 1.4826 * float(np.median(np.abs(hp - np.median(hp))))) if hp.size > 50 else 0.02
+    rng = np.random.default_rng(seed)
+    noise = cv2.GaussianBlur(rng.normal(0, 1, g.shape).astype(np.float32), (0, 0), 0.7)
+    noise /= max(float(noise.std()), 1e-6)
+    est = near * (1 + noise[..., None] * amount)
+    res = out.astype(np.float32).copy()
+    res[hole] = est[hole]
+    # the roads and rivers through the label drawn on again: along the path found through
+    # the print, smoothed so the letters it brushed past fall away, ends held where the
+    # line leaves the label, in the line's own width and ink
+    S = 4
+    h, w = g.shape
+    cov = np.zeros((h * S, w * S), np.uint8)
+    inks = []
+    todo = []
+    for pts, width in paths:
+        d = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
+        if d[-1] < 3:
+            continue
+        t = np.arange(0, d[-1] + 0.5, 0.5)
+        P = np.stack([np.interp(t, d, pts[:, 0]), np.interp(t, d, pts[:, 1])], 1)
+        n = min(16, len(P) - 1)
+        if n > 1:
+            # odd reflection about the ends keeps each end and its direction
+            pad = np.r_[2 * P[0] - P[n:0:-1], P, 2 * P[-1] - P[-2:-n - 2:-1]]
+            k = cv2.getGaussianKernel(2 * n + 1, n / 2.5).ravel()
+            P = np.stack([np.convolve(pad[:, 0], k, 'valid'), np.convolve(pad[:, 1], k, 'valid')], 1)
+        # the line's width where it runs clear of the label: its darkness summed across it,
+        # over the darkness of its middle
+        xs = np.clip(np.round(pts[:, 0]).astype(int), 0, w - 1)
+        ys = np.clip(np.round(pts[:, 1]).astype(int), 0, h - 1)
+        outk = [k for k in range(len(pts)) if not zone_d[ys[k], xs[k]]]
+        wds, cols = [], []
+        for k in outk:
+            a, b = pts[max(k - 3, 0)], pts[min(k + 3, len(pts) - 1)]
+            tv = b - a
+            if np.hypot(*tv) < 1:
+                continue
+            nv = np.array([-tv[1], tv[0]]) / np.hypot(*tv)
+            o = np.arange(-4, 4.01, 0.5, dtype=np.float32)
+            mx = (pts[k, 0] + o * nv[0]).reshape(1, -1).astype(np.float32)
+            my = (pts[k, 1] + o * nv[1]).reshape(1, -1).astype(np.float32)
+            prof = cv2.remap(dk.astype(np.float32), mx, my, cv2.INTER_LINEAR)[0]
+            m = 8 + int(np.argmax(prof[6:11])) - 2
+            top = float(prof[m])
+            if top < 0.3:
+                continue
+            # only the line's own darkness: out from its middle until it fades
+            lo = m
+            while lo > 0 and prof[lo - 1] > 0.2 * top and prof[lo - 1] <= prof[lo] + 0.02:
+                lo -= 1
+            hi = m
+            while hi < len(prof) - 1 and prof[hi + 1] > 0.2 * top and prof[hi + 1] <= prof[hi] + 0.02:
+                hi += 1
+            wds.append(float(prof[lo:hi + 1].sum()) * 0.5 / top)
+            cols.append(f[min(max(int(round(float(my[0, m]))), 0), h - 1), min(max(int(round(float(mx[0, m]))), 0), w - 1)])
+        if not wds:
+            continue
+        todo.append((P, float(np.median(wds))))
+        inks.append(np.median(np.array(cols), 0))
+    if todo:
+        # a width measured where a line meets a town or another line comes out too wide:
+        # no line is much wider than the map's lines in general
+        cap = 1.4 * float(np.median([wd for _P, wd in todo]))
+        for P, wd in todo:
+            cv2.polylines(cov, [np.round((P + 0.5) * S - 0.5).astype(np.int32)], False, 255,
+                          thickness=max(1, int(round(0.85 * float(np.clip(wd, 0.8, cap)) * S))), lineType=cv2.LINE_AA)
+    done = np.zeros(g.shape, bool)
+    if inks:
+        # as soft as the printed lines (the scan blurred them a little)
+        c = cv2.GaussianBlur(cv2.resize(cov.astype(np.float32) / 255, (w, h), interpolation=cv2.INTER_AREA), (0, 0), 0.6)
+        c *= (cv2.dilate(hole.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+        ink = np.median(np.array(inks), 0)
+        res = res * (1 - c[..., None]) + np.minimum(res, ink[None, None]) * c[..., None]
+        done = cv2.dilate((c > 0.3).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+    # a line still ending at the cleared area (its way through was lost in the letters) is
+    # joined to the end across from it that heads back at it
+    res = reconnect_lines(np.clip(res, 0, 255), orig, hole, done=done)
+    return np.clip(res, 0, 255).astype(out.dtype), hole
+
+
+def reconnect_lines(out, orig, hole, max_gap=60, max_angle=35, done=None):
+    """Roads and rivers that ran through a cleared map label are drawn on again across
+    the gap. Each line that reaches the edge of the cleared area is found there (its end,
+    its direction from the few pixels outside, its width and ink); two ends that point at
+    each other are joined by a smooth curve leaving each end in its own direction, drawn
+    in that line's width and ink. Clearing a label must not cut the map's lines."""
+    import math
+    import cv2
+    import numpy as np
+    if not hole.any():
+        return out
+    h, w = hole.shape
+    g = orig.astype(np.float32).mean(2)
+    light = cv2.GaussianBlur(cv2.medianBlur(np.clip(g, 0, 255).astype(np.uint8), 15).astype(np.float32), (0, 0), 2)
+    dark = ((light - g) / np.maximum(light, 4) > 0.3) & ~hole
+    ring = (cv2.dilate(hole.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0) & ~hole
+    n, lab, st, cen = cv2.connectedComponentsWithStats((dark & ring).astype(np.uint8), connectivity=8)
+    _hn, hlab = cv2.connectedComponents(cv2.dilate(hole.astype(np.uint8), np.ones((3, 3), np.uint8)), connectivity=8)
+    near = cv2.dilate(hole.astype(np.uint8), np.ones((17, 17), np.uint8)) > 0
+    _dn, dlab = cv2.connectedComponents((dark & near).astype(np.uint8), connectivity=8)
+    yg, xg = np.mgrid[0:h, 0:w]
+    ends = []
+    for i in range(1, n):
+        area = st[i, cv2.CC_STAT_AREA]
+        if area < 2 or area > 30:
+            continue
+        cx, cy = cen[i]
+        if done is not None and done[min(int(cy), h - 1), min(int(cx), w - 1)]:
+            continue
+        ys, xs = np.nonzero(lab == i)
+        comp = dlab[ys[0], xs[0]]
+        x0, x1 = max(int(cx) - 9, 0), min(int(cx) + 10, w)
+        y0, y1 = max(int(cy) - 9, 0), min(int(cy) + 10, h)
+        sel = (dlab[y0:y1, x0:x1] == comp) & ((yg[y0:y1, x0:x1] - cy) ** 2 + (xg[y0:y1, x0:x1] - cx) ** 2 < 81)
+        yy, xx = np.nonzero(sel)
+        if len(xx) < 4:
+            continue
+        pts = np.stack([xx + x0, yy + y0], 1).astype(np.float32)
+        c = pts.mean(0)
+        _u, sv, vt = np.linalg.svd(pts - c, full_matrices=False)
+        if sv[0] < 1.6 * max(sv[1], 0.5):      # a blob (a town's circle, a letter), not a line
+            continue
+        d = vt[0]
+
+        def inside(dd):
+            return hole[int(np.clip(cy + 3 * dd[1], 0, h - 1)), int(np.clip(cx + 3 * dd[0], 0, w - 1))]
+        if not inside(d):
+            if not inside(-d):
+                continue
+            d = -d
+        # the line's width: its dark pixels across it, a few pixels back from the end
+        nrm = np.array([-d[1], d[0]])
+        bx, by = cx - 4 * d[0], cy - 4 * d[1]
+        prof = [g[int(np.clip(by + k * nrm[1], 0, h - 1)), int(np.clip(bx + k * nrm[0], 0, w - 1))] for k in np.arange(-4, 4.5, 0.5)]
+        lt = light[int(np.clip(by, 0, h - 1)), int(np.clip(bx, 0, w - 1))]
+        width = float(np.clip(sum(max(0.0, (lt - v) / max(lt, 4)) for v in prof) * 0.5 / 0.8, 0.8, 2.5))
+        ink = orig[ys, xs].astype(np.float32).min(0)
+        region = hlab[int(np.clip(cy + 3 * d[1], 0, h - 1)), int(np.clip(cx + 3 * d[0], 0, w - 1))]
+        ends.append((np.array([cx, cy], np.float32), d.astype(np.float32), width, ink, region))
+    pairs = []
+    for i in range(len(ends)):
+        for j in range(i + 1, len(ends)):
+            pi, di, wi, _, ri = ends[i]
+            pj, dj, wj, _, rj = ends[j]
+            if ri != rj:            # only across the same cleared label
+                continue
+            v = pj - pi
+            dist = float(np.hypot(*v))
+            if dist < 3 or dist > max_gap:
+                continue
+            u = v / dist
+            ang_i = math.degrees(math.acos(float(np.clip(np.dot(di, u), -1, 1))))
+            ang_j = math.degrees(math.acos(float(np.clip(np.dot(dj, -u), -1, 1))))
+            if ang_i > max_angle or ang_j > max_angle or abs(wi - wj) > 1.2:
+                continue
+            # each end's line, carried on, passes near the other end
+            off = max(abs(float(di[0] * v[1] - di[1] * v[0])), abs(float(dj[0] * v[1] - dj[1] * v[0])))
+            if off > 0.3 * dist + 3:
+                continue
+            pairs.append((ang_i + ang_j + 0.15 * dist + 2 * off, i, j))
+    used = set()
+    S = 4
+    cov = np.zeros((h * S, w * S), np.uint8)
+    inks = []
+    for _c, i, j in sorted(pairs):
+        if i in used or j in used:
+            continue
+        used |= {i, j}
+        pi, di, wi, ki, _ = ends[i]
+        pj, dj, wj, kj, _ = ends[j]
+        dist = float(np.hypot(*(pj - pi)))
+        p0, p1, p2, p3 = pi, pi + di * dist / 3, pj + dj * dist / 3, pj
+        t = np.linspace(0, 1, 40)[:, None]
+        curve = ((1 - t) ** 3) * p0 + 3 * ((1 - t) ** 2) * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * p3
+        cv2.polylines(cov, [np.round((curve + 0.5) * S - 0.5).astype(np.int32)], False, 255,
+                      thickness=max(1, int(round((wi + wj) / 2 * S))), lineType=cv2.LINE_AA)
+        inks.append((ki + kj) / 2)
+    if not inks:
+        return out
+    c = cv2.resize(cov.astype(np.float32) / 255, (w, h), interpolation=cv2.INTER_AREA)
+    c *= cv2.dilate(hole.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(np.float32)
+    ink = np.median(np.array(inks), 0)
+    res = out.astype(np.float32) * (1 - c[..., None]) + ink[None, None] * c[..., None]
+    return np.clip(res, 0, 255).astype(out.dtype)
+
+
 def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=5, seed=1, paper='close', grow=5,
           force=None, vrules=False, whole=False):
     """The image with every printed mark inside `rects` replaced by paper (ruled lines kept).
@@ -425,7 +792,11 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
     for x0, y0, x1, y1 in rects:
         inside[max(0, int(y0)):int(y1), max(0, int(x0)):int(x1)] = True
     # `force`: cleared even inside the kept areas and across the column rules
-    force = np.zeros(g.shape, bool) if force is None else force
+    force = np.zeros(g.shape, np.uint8) if force is None else force
+    big = force == 2
+    plain = force == 3
+    force = (force > 0) & ~plain
+    inside |= plain
     inside |= force
     # the light: the median of a window is the paper (print covers well under half of
     # it), follows a vignette's slope, and includes the slight brightening the image's
@@ -452,7 +823,7 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
     if vrules:
         # the column rules too, where an erased area runs along one
         rules |= rule_mask(img.transpose(1, 0, 2), rule_len * 4, rule_h).T
-    ink = ((light - g) / light > thresh) & inside & ~(rules & ~force)
+    ink = ((light - g) / light > thresh) & inside & ~(rules & ~(force | plain))
     paperw = ~(cv2.dilate((ink | rules).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=grow + 1) > 0)
     pw = paperw.astype(np.float32)
     colour = _normconv(f / light[..., None], pw, ((40, 0), (12, 0.1)))
@@ -468,11 +839,6 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
             near = steep[..., None] * nr + (1 - steep[..., None]) * near
         a = np.clip(cv2.GaussianBlur(pw, (0, 0), 10) / 0.12, 0, 1)[..., None]
         est = near * a + est * (1 - a)
-    elif force.any():
-        # a cleared map label in a view: the paper just clear of it, as on the close-ups
-        near = _normconv(f, pw, ((10, 0), (5, 0.15), (2.5, 0.3)))
-        fz = cv2.GaussianBlur(force.astype(np.float32), (0, 0), 2)[..., None]
-        est = near * fz + est * (1 - fz)
     if whole:
         # a far view: the type is small and dense, and patching letter by letter leaves a
         # mosaic of repaired and untouched paper that shows as blotches; the whole column
@@ -490,7 +856,9 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
     for x0, y0, x1, y1 in keep_rects:
         rep[max(0, int(y0)):max(0, int(y1)), max(0, int(x0)):max(0, int(x1))] = False
     if force.any():
-        rep |= (cv2.dilate((ink & force).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=max(1, grow)) > 0) & force
+        rep &= ~(cv2.dilate(force.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0)
+    if plain.any():
+        rep |= (cv2.dilate((ink & plain).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=max(1, grow)) > 0) & plain
     # the paper's own grain, as strong (relative to brightness) as on the clean paper
     rng = np.random.default_rng(seed)
     noise = cv2.GaussianBlur(rng.normal(0, 1, g.shape).astype(np.float32), (0, 0), 0.7)
@@ -501,6 +869,10 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
     est *= 1 + noise[..., None] * amount
     out = f.copy()
     out[rep] = est[rep]
+    if force.any():
+        # the map labels, stroke by stroke, and the roads and rivers that ran through them
+        out, hole = clear_strokes(out, img, force, big)
+        out = out.astype(np.float32)
     # deep in the view's vignette the paper is too dark to rebuild (and the print there
     # is barely visible): fade back to the untouched image
     t = np.clip((light - 6) / 10, 0, 1)[..., None]
