@@ -403,16 +403,22 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
     # it), follows a vignette's slope, and includes the slight brightening the image's
     # sharpening gave the paper round the print, so the repair matches what surrounds it
     g8 = np.clip(g, 0, 255).astype(np.uint8)
-    if paper == 'median':
-        light = cv2.medianBlur(g8, kernel).astype(np.float32)
-    else:
-        # the shadow at a slice's edge is steep across and even along it: a closing along
-        # each axis lifts the print out, and the darker of the two keeps the shadow where
-        # it is (a square window spreads bright paper into the shadow, and the repair
-        # there came out as pale blotches)
-        cv_ = cv2.morphologyEx(g8, cv2.MORPH_CLOSE, np.ones((41, 1), np.uint8))
-        ch_ = cv2.morphologyEx(g8, cv2.MORPH_CLOSE, np.ones((1, 41), np.uint8))
-        light = np.minimum(cv_, ch_).astype(np.float32)
+    k = kernel if paper == 'median' else 31
+    light = cv2.medianBlur(g8, k).astype(np.float32)
+    steep = np.zeros(g.shape, np.float32)
+    if paper != 'median':
+        # the shadow at a slice's edge is steep across and even along it, and there the
+        # median spreads bright paper into the shadow (the repair came out as pale
+        # blotches): a closing along the shadow lifts the print out and keeps the shadow
+        # where it is
+        cv_ = cv2.morphologyEx(g8, cv2.MORPH_CLOSE, np.ones((41, 1), np.uint8)).astype(np.float32)
+        ch_ = cv2.morphologyEx(g8, cv2.MORPH_CLOSE, np.ones((1, 41), np.uint8)).astype(np.float32)
+        sm = cv2.GaussianBlur(light, (0, 0), 10)
+        gx = cv2.Sobel(sm, cv2.CV_32F, 1, 0, ksize=5) / 48
+        gy = cv2.Sobel(sm, cv2.CV_32F, 0, 1, ksize=5) / 48
+        steep = cv2.GaussianBlur(np.clip((np.hypot(gx, gy) / np.maximum(sm, 8) - 0.012) / 0.012, 0, 1), (0, 0), 4)
+        wv = cv2.GaussianBlur(np.abs(gx) / (np.abs(gx) + np.abs(gy) + 1e-4), (0, 0), 6)
+        light = steep * (wv * cv_ + (1 - wv) * ch_) + (1 - steep) * light
     light = np.maximum(cv2.GaussianBlur(light, (0, 0), 2), 4)
     rules = rule_mask(img, rule_len, rule_h) if rule_len else np.zeros(g.shape, bool)
     if vrules:
@@ -427,7 +433,11 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
         # ...but at full scale, where there is paper a few pixels clear of the print, that
         # is the colour to use (the fringe right round the letters is brighter than
         # paper); inside a block of body type there is none, and the median light stays
-        near = _normconv(f / light[..., None], pw, ((10, 0), (5, 0.15), (2.5, 0.3))) * light[..., None]
+        near = _normconv(f, pw, ((10, 0), (5, 0.15), (2.5, 0.3)))
+        if steep.any():
+            # across a steep shadow the paper nearby is brighter or darker than here
+            nr = _normconv(f / light[..., None], pw, ((10, 0), (5, 0.15), (2.5, 0.3))) * light[..., None]
+            near = steep[..., None] * nr + (1 - steep[..., None]) * near
         a = np.clip(cv2.GaussianBlur(pw, (0, 0), 10) / 0.12, 0, 1)[..., None]
         est = near * a + est * (1 - a)
     elif force.any():
