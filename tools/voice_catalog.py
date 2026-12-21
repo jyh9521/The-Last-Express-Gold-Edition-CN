@@ -43,14 +43,17 @@ def is_english(text, language):
     return language == 'en' or bool(ENGLISH.search(text))
 
 
-def keep_segment(seg, language='en'):
-    if NOISE.search(seg['text']) or not is_english(seg['text'], language):
+def keep_segment(seg, language='en', forced=None):
+    if NOISE.search(seg['text']):
+        return False
+    if not forced and not is_english(seg['text'], language):
         return False
     return not (seg['no_speech'] > 0.6 and seg['logprob'] < -0.7)
 
 
 def words_of(rec):
-    return [w[:3] for seg in rec['segments'] if keep_segment(seg, rec['language']) for w in seg['words']]
+    return [w[:3] for seg in rec['segments'] if keep_segment(seg, rec['language'], rec.get('forced'))
+            for w in seg['words']]
 
 
 def ends_sentence(text):
@@ -91,7 +94,7 @@ def split_words(words):
 def make_cues(rec):
     cues = []
     for seg in rec['segments']:
-        if not keep_segment(seg, rec['language']) or not seg['words']:
+        if not keep_segment(seg, rec['language'], rec.get('forced')) or not seg['words']:
             continue
         for chunk in split_words(seg['words']):
             text = ''.join(w[2] for w in chunk).strip()
@@ -137,6 +140,18 @@ def main(argv=None):
             if cues:
                 sounds[name] = {'kind': items[name]['kind'], 'cues': [c[:2] for c in cues]}
         cue_data = {'schema': CUE_SCHEMA, 'track': 'EN', 'unit': '1/30 s', 'sounds': sounds}
+    # Non-English speech (voice-foreign.json) is added to an existing cue file once transcribed
+    # with its language forced; cues already there are kept.
+    added = 0
+    for name in sorted(asr):
+        rec = asr[name]
+        if rec.get('forced') and name not in cue_data['sounds']:
+            cues = make_cues(rec)
+            if cues:
+                cue_data['sounds'][name] = {'kind': items[name]['kind'], 'cues': [c[:2] for c in cues]}
+                added += 1
+    cue_data['sounds'] = dict(sorted(cue_data['sounds'].items()))
+    if added or a.rebuild_cues or not CUES.exists():
         CUES.write_text(json.dumps(cue_data, indent=1) + '\n', encoding='utf-8', newline='\n')
     fresh = []
     for name, snd in sorted(cue_data['sounds'].items()):

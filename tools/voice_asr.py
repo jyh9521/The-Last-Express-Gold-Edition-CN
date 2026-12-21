@@ -7,6 +7,9 @@ Needs a separate environment (not in requirements.txt):
     build/asr-venv/Scripts/python tools/voice_asr.py
 
 Writes build/voice/asr.json; already transcribed sounds are kept, so the run can resume.
+With --foreign, the sounds listed in locales/zh-CN/voice-foreign.json are transcribed again
+with their language forced (language detection is unreliable on one- or two-word lines); the
+record gets a 'forced' field so it is not redone.
 """
 
 import argparse
@@ -46,6 +49,8 @@ def main(argv=None):
     ap.add_argument('--pause', type=float, default=0.0,
                     help='seconds to rest after each sound, to keep power draw down')
     ap.add_argument('--beam', type=int, default=5)
+    ap.add_argument('--foreign', action='store_true',
+                    help='re-transcribe the non-English sounds with their language forced')
     a = ap.parse_args(argv)
     cuda_dlls()
     from faster_whisper import WhisperModel
@@ -53,12 +58,20 @@ def main(argv=None):
     out_path = VOICE_DIR / 'asr.json'
     done = json.loads(out_path.read_text(encoding='utf-8')) if out_path.exists() else {}
     model = WhisperModel(a.model, device=a.device, compute_type='float16' if a.device == 'cuda' else 'int8')
+    forced = {}
+    if a.foreign:
+        forced = json.loads((ROOT / 'locales' / 'zh-CN' / 'voice-foreign.json')
+                            .read_text(encoding='utf-8'))['sounds']
+        items = [i for i in items if i['name'] in forced]
     for n, item in enumerate(items):
-        if item['name'] in done:
+        lang = forced.get(item['name'])
+        if item['name'] in done and (not lang or done[item['name']].get('forced') == lang):
             continue
         pcm = load(VOICE_DIR / 'audio' / item['file'])
         segs, info = model.transcribe(pcm, beam_size=a.beam, word_timestamps=True, vad_filter=False,
-                                      condition_on_previous_text=False, initial_prompt=PROMPT)
+                                      condition_on_previous_text=False,
+                                      initial_prompt=None if lang else PROMPT, language=lang)
+        segs = list(segs)
         done[item['name']] = {
             'language': info.language, 'probability': round(info.language_probability, 3),
             'duration': round(len(pcm) / 16000, 3),
@@ -66,6 +79,8 @@ def main(argv=None):
                           'no_speech': round(s.no_speech_prob, 3), 'logprob': round(s.avg_logprob, 3),
                           'words': [[w.start, w.end, w.word, round(w.probability, 3)] for w in (s.words or [])]}
                          for s in segs]}
+        if lang:
+            done[item['name']]['forced'] = lang
         if n % 20 == 0:
             out_path.write_text(json.dumps(done, ensure_ascii=False), encoding='utf-8')
             print(f'{n + 1}/{len(items)}', flush=True)
