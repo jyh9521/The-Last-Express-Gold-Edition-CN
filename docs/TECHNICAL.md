@@ -62,4 +62,4 @@
 
 ## 高分屏显示
 
-`TheLastExpressSteam.exe` 内嵌的清单只有 `requestedExecutionLevel`，没有 `dpiAware`。程序用 `EnumDisplaySettingsW` 取物理分辨率、`ChangeDisplaySettingsW`/`SetWindowPos` 设定窗口，在缩放高于 100% 时被系统 DPI 虚拟化再放大，窗口超出屏幕。`tools/dpi_fix.py` 写入当前用户的兼容性标志 `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers` → `~ HIGHDPIAWARE`，不改可执行文件。实机效果待验证。
+`TheLastExpressSteam.exe` 内嵌的清单只有 `requestedExecutionLevel`，没有 `dpiAware`。程序用 `EnumDisplaySettingsW` 取物理分辨率、`ChangeDisplaySettingsW`/`SetWindowPos` 设定窗口，在缩放高于 100% 时被系统 DPI 虚拟化再放大，窗口超出屏幕。`tools/dpi_fix.py` 写入当前用户的兼容性标志 `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers` → `~ HIGHDPIAWARE`，不改可执行文件。2026-12-21 玩家实机确认：打开后全屏正常显示。
