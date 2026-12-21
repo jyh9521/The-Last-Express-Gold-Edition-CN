@@ -402,8 +402,17 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
     # the light: the median of a window is the paper (print covers well under half of
     # it), follows a vignette's slope, and includes the slight brightening the image's
     # sharpening gave the paper round the print, so the repair matches what surrounds it
-    k = kernel if paper == 'median' else 31
-    light = cv2.medianBlur(np.clip(g, 0, 255).astype(np.uint8), k).astype(np.float32)
+    g8 = np.clip(g, 0, 255).astype(np.uint8)
+    if paper == 'median':
+        light = cv2.medianBlur(g8, kernel).astype(np.float32)
+    else:
+        # the shadow at a slice's edge is steep across and even along it: a closing along
+        # each axis lifts the print out, and the darker of the two keeps the shadow where
+        # it is (a square window spreads bright paper into the shadow, and the repair
+        # there came out as pale blotches)
+        cv_ = cv2.morphologyEx(g8, cv2.MORPH_CLOSE, np.ones((41, 1), np.uint8))
+        ch_ = cv2.morphologyEx(g8, cv2.MORPH_CLOSE, np.ones((1, 41), np.uint8))
+        light = np.minimum(cv_, ch_).astype(np.float32)
     light = np.maximum(cv2.GaussianBlur(light, (0, 0), 2), 4)
     rules = rule_mask(img, rule_len, rule_h) if rule_len else np.zeros(g.shape, bool)
     if vrules:
@@ -418,7 +427,7 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
         # ...but at full scale, where there is paper a few pixels clear of the print, that
         # is the colour to use (the fringe right round the letters is brighter than
         # paper); inside a block of body type there is none, and the median light stays
-        near = _normconv(f, pw, ((10, 0), (5, 0.15), (2.5, 0.3)))
+        near = _normconv(f / light[..., None], pw, ((10, 0), (5, 0.15), (2.5, 0.3))) * light[..., None]
         a = np.clip(cv2.GaussianBlur(pw, (0, 0), 10) / 0.12, 0, 1)[..., None]
         est = near * a + est * (1 - a)
     elif force.any():
@@ -426,7 +435,13 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
         near = _normconv(f, pw, ((10, 0), (5, 0.15), (2.5, 0.3)))
         fz = cv2.GaussianBlur(force.astype(np.float32), (0, 0), 2)[..., None]
         est = near * fz + est * (1 - fz)
-    rep = (cv2.dilate(ink.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=grow) > 0) & inside & ~rules
+    # grown round the print step by step, never through a rule: grown across a column rule
+    # the repair spills the shadowed paper of the next column onto this one as grey smudges
+    rep = ink.astype(np.uint8)
+    wall = (~rules).astype(np.uint8)
+    for _ in range(grow):
+        rep = cv2.dilate(rep, np.ones((3, 3), np.uint8)) & wall
+    rep = (rep > 0) & inside & ~rules
     for x0, y0, x1, y1 in keep_rects:
         rep[max(0, int(y0)):max(0, int(y1)), max(0, int(x0)):max(0, int(x1))] = False
     if force.any():
@@ -537,7 +552,7 @@ def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None)
             rects = [[r[0] - ox, r[1] - oy, r[2] - ox, r[3] - oy] for r in paper['erase']]
         else:
             rects = column_rects(paper, ox, w, h)
-        clean = erase(img, rects, keep, force=force, vrules='erase' in paper)
+        clean = erase(img, rects, keep, force=force, vrules=paper.get('vrules', True))
         if 'erase_solid' in paper:
             # big type across a vignette (the front page's date line)
             clean = erase_solid(clean, [[r[0] - ox, r[1] - oy, r[2] - ox, r[3] - oy] for r in paper['erase_solid']],
