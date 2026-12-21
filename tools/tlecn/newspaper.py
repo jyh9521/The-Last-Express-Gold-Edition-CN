@@ -812,12 +812,21 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
         # where it is
         cv_ = cv2.morphologyEx(g8, cv2.MORPH_CLOSE, np.ones((41, 1), np.uint8)).astype(np.float32)
         ch_ = cv2.morphologyEx(g8, cv2.MORPH_CLOSE, np.ones((1, 41), np.uint8)).astype(np.float32)
-        sm = cv2.GaussianBlur(light, (0, 0), 10)
+        # (the slope of the light itself: a closing wider than any block of type lifts the
+        # print out, so a dense block of bold type is not taken for a shadow)
+        sm = cv2.GaussianBlur(cv2.morphologyEx(g8, cv2.MORPH_CLOSE, np.ones((41, 41), np.uint8)).astype(np.float32), (0, 0), 10)
         gx = cv2.Sobel(sm, cv2.CV_32F, 1, 0, ksize=5) / 48
         gy = cv2.Sobel(sm, cv2.CV_32F, 0, 1, ksize=5) / 48
         steep = cv2.GaussianBlur(np.clip((np.hypot(gx, gy) / np.maximum(sm, 8) - 0.012) / 0.012, 0, 1), (0, 0), 4)
         wv = cv2.GaussianBlur(np.abs(gx) / (np.abs(gx) + np.abs(gy) + 1e-4), (0, 0), 6)
         light = steep * (wv * cv_ + (1 - wv) * ch_) + (1 - steep) * light
+        # in a block of bold type, and beside a big initial, the print is near half of any
+        # window and both come out grey (the repair showed as grey blocks): a closing a
+        # little wider than a stroke lifts the type out and still follows a shadow's slope
+        # (not in the steep shadows, where it would reach across into the light)
+        c15 = cv2.GaussianBlur(cv2.morphologyEx(
+            g8, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))).astype(np.float32), (0, 0), 3)
+        light = steep * light + (1 - steep) * np.maximum(light, c15)
     light = np.maximum(cv2.GaussianBlur(light, (0, 0), 2), 4)
     rules = rule_mask(img, rule_len, rule_h) if rule_len else np.zeros(g.shape, bool)
     if vrules:
@@ -825,18 +834,23 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
         rules |= rule_mask(img.transpose(1, 0, 2), rule_len * 4, rule_h).T
     ink = ((light - g) / light > thresh) & inside & ~(rules & ~(force | plain))
     paperw = ~(cv2.dilate((ink | rules).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=grow + 1) > 0)
+    if paper != 'median':
+        # the paper to take the colour from is the paper of this area: across its rules
+        # lie the next column and the shadow at the slice's edge
+        paperw &= cv2.dilate(inside.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
     pw = paperw.astype(np.float32)
     colour = _normconv(f / light[..., None], pw, ((40, 0), (12, 0.1)))
+    # far from any clean paper of the area, the paper's colour in general
+    far = cv2.GaussianBlur(pw, (0, 0), 40) < 1e-3
+    if far.any() and pw.any():
+        colour[far] = np.median((f / light[..., None])[pw > 0], axis=0)
     est = colour * light[..., None]
     if paper != 'median':
         # ...but at full scale, where there is paper a few pixels clear of the print, that
         # is the colour to use (the fringe right round the letters is brighter than
         # paper); inside a block of body type there is none, and the median light stays
-        near = _normconv(f, pw, ((10, 0), (5, 0.15), (2.5, 0.3)))
-        if steep.any():
-            # across a steep shadow the paper nearby is brighter or darker than here
-            nr = _normconv(f / light[..., None], pw, ((10, 0), (5, 0.15), (2.5, 0.3))) * light[..., None]
-            near = steep[..., None] * nr + (1 - steep[..., None]) * near
+        # (relative to the light: the paper nearby may lie in a shadow, or out of one)
+        near = _normconv(f / light[..., None], pw, ((10, 0), (5, 0.15), (2.5, 0.3))) * light[..., None]
         a = np.clip(cv2.GaussianBlur(pw, (0, 0), 10) / 0.12, 0, 1)[..., None]
         est = near * a + est * (1 - a)
     if whole:
