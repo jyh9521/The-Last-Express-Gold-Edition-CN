@@ -1037,7 +1037,24 @@ def _window(cov, ox, oy, h, w):
     return part
 
 
-def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None):
+def _view_clean(name, img, paper):
+    """A view of the page with its print taken off (the map's things kept)."""
+    import numpy as np
+    h, w = img.shape[:2]
+    M = np.array(paper['views'][name], np.float64)
+    vp = {'rules': [M[0, 0] * r + M[0, 2] for r in paper.get('rules', [])]}
+    keep = []
+    for k in paper.get('keep', []):
+        p0 = M @ np.array([k[0], k[1], 1.0])
+        p1 = M @ np.array([k[2], k[3], 1.0])
+        keep.append([p0[0], p0[1], p1[0], p1[1]])
+    vkeep = paper.get('view_keep', {}).get(name, [])
+    force = force_mask(img, paper, lambda x, y: tuple(M @ np.array([x, y, 1.0])))
+    return erase(img, column_rects(vp, 0, w, h, pad=2), keep + vkeep, thresh=paper.get('view_thresh', 0.1), kernel=21,
+                 rule_len=0, paper='median', grow=2, force=force, whole=paper.get('view_whole', True))
+
+
+def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None, src_img=None):
     import cv2
     import numpy as np
     ink = paper.get('ink', [12, 10, 8])
@@ -1106,20 +1123,49 @@ def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None)
         src[max(0, y0 - origin[1]):y1 - origin[1], max(0, x0 - origin[0]):x1 - origin[0]] = 1
     src = cv2.GaussianBlur(src, (0, 0), max(0.3, 0.45 / s)) if s < 1 else src
     part = cv2.warpAffine(src, T, (w, h), flags=cv2.INTER_LINEAR, borderValue=0)
-    rules_v = []
-    for r in paper.get('rules', []):
-        x = M[0, 0] * r + M[0, 2]
-        rules_v.append(x)
-    vp = {'rules': [x for x in rules_v]}
-    keep = []
-    for k in paper.get('keep', []):
-        p0 = M @ np.array([k[0], k[1], 1.0])
-        p1 = M @ np.array([k[2], k[3], 1.0])
-        keep.append([p0[0], p0[1], p1[0], p1[1]])
-    vkeep = paper.get('view_keep', {}).get(name, [])
-    force = force_mask(img, paper, lambda x, y: tuple(M @ np.array([x, y, 1.0])))
-    clean = erase(img, column_rects(vp, 0, w, h, pad=2), keep + vkeep, thresh=paper.get('view_thresh', 0.1), kernel=21,
-                  rule_len=0, paper='median', grow=2, force=force, whole=paper.get('view_whole', True))
+    clean = _view_clean(name, img, paper)
+    src = paper.get('map_from', {}).get(name)
+    if src and src_img is not None:
+        # a smaller view of a map that another view shows close up: the map's labels are
+        # 2 or 3 pixels high here, too small to take off stroke by stroke without losing
+        # the roads (carrying the close-up's changes over as a ratio left the letters'
+        # blurred outlines): the close-up's repaired map is laid in, made as soft as this
+        # view, under this view's own light
+        Ms = np.array(paper['views'][src], np.float64)
+        Tm = np.vstack([M, [0, 0, 1]]) @ np.linalg.inv(np.vstack([Ms, [0, 0, 1]]))
+        sc = float(np.sqrt(abs(np.linalg.det(Tm[:2, :2]))))
+
+        def down(a):
+            a = cv2.GaussianBlur(a, (0, 0), 0.45 / sc) if sc < 1 else a
+            return cv2.warpAffine(a, Tm[:2], (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        so = down(src_img.astype(np.float32))
+        sc_ = down(_view_clean(src, src_img, paper).astype(np.float32))
+        f0 = img.astype(np.float32)
+        # the softness: the blur that brings the close-up's print nearest to this view's
+        best = None
+        for sg in (0, 0.3, 0.5, 0.7, 0.9, 1.1):
+            t = cv2.GaussianBlur(so, (0, 0), sg) if sg else so
+            d = float(np.mean(np.abs(t[h // 4:3 * h // 4, w // 8:w // 2] - f0[h // 4:3 * h // 4, w // 8:w // 2])))
+            if best is None or d < best[0]:
+                best = (d, sg)
+        if best[1]:
+            so = cv2.GaussianBlur(so, (0, 0), best[1])
+            sc_ = cv2.GaussianBlur(sc_, (0, 0), best[1])
+        # this view's light over the close-up's, both from the unprinted paper
+        pap = ((cv2.medianBlur(np.clip(f0.mean(2), 0, 255).astype(np.uint8), 9).astype(np.float32) - f0.mean(2)) < 12)
+        pap &= ((cv2.medianBlur(np.clip(so.mean(2), 0, 255).astype(np.uint8), 9).astype(np.float32) - so.mean(2)) < 12)
+        pw_ = pap.astype(np.float32)
+        lv = _normconv(f0, pw_, ((24, 0), (12, 0.05)))
+        ls = _normconv(so, pw_, ((24, 0), (12, 0.05)))
+        moved = np.clip(sc_ * lv / np.maximum(ls, 4), 0, 255)
+        area = np.zeros(src_img.shape[:2], np.float32)
+        for k in paper.get('keep', []):
+            p0 = Ms @ np.array([k[0], k[1], 1.0])
+            p1 = Ms @ np.array([k[2], k[3], 1.0])
+            area[max(0, int(p0[1])):int(p1[1]), max(0, int(p0[0])):int(p1[0])] = 1
+        aw = cv2.warpAffine(area, Tm[:2], (w, h), flags=cv2.INTER_LINEAR, borderValue=0)
+        aw = cv2.GaussianBlur(cv2.erode(aw, np.ones((5, 5), np.uint8)), (0, 0), 1.5)[..., None]
+        clean = (clean.astype(np.float32) * (1 - aw) + moved * aw).astype(clean.dtype)
     return lay_ink(clean, part, ink, paper.get('view_blur', 0.25), paper.get('strength', 1.0), paper.get('view_gamma', 0.7),
                    paper.get('view_sharpen', 0.5))
 
@@ -1146,7 +1192,9 @@ def build(z, targets):
             entry = f'EN/{name}.BG'
             data = z.read(entry)
             img = cv2.imdecode(np.frombuffer(data[16:], np.uint8), cv2.IMREAD_COLOR)
-            res = render_image(name, img, paper, cov, origin, cov_heads, cov_labels)
+            src = paper.get('map_from', {}).get(name)
+            src_img = cv2.imdecode(np.frombuffer(z.read(f'EN/{src}.BG')[16:], np.uint8), cv2.IMREAD_COLOR) if src else None
+            res = render_image(name, img, paper, cov, origin, cov_heads, cov_labels, src_img)
             ok, enc = cv2.imencode('.jpg', res, [cv2.IMWRITE_JPEG_QUALITY, 92])
             if not ok:
                 raise ValueError('JPEG encoding failed')

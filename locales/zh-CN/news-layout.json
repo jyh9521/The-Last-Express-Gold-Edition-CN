@@ -262,6 +262,7 @@
    "keep": []
   },
   "s2": {
+   "map_from": {"s2half2": "s2c4a"},
    "body": {
     "size": 17,
     "min_lead": 1.25,
