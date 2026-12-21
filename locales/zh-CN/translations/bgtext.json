@@ -2373,11 +2373,11 @@
    "context": "newspaper page f1 (images f1c3a .. f1mast); mast top-title1, 1 English lines",
    "text_role": "story",
    "source_sha256": "b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67",
-   "target": "纪事",
+   "target": "伦敦",
    "disposition": "translated",
    "review": "draft",
    "review_source_sha256": null,
-   "reason": ""
+   "reason": "报头英文左边是短的 The、右边是长的 Chronicle，中文照这个比例排成“伦敦｜纪事报”，左右不失衡；报社在伦敦（日期行 LONDON）"
   },
   {
    "id": "bg:news-f1:top-title2",
@@ -2385,7 +2385,7 @@
    "context": "newspaper page f1 (images f1c3a .. f1mast); mast top-title2, 1 English lines",
    "text_role": "story",
    "source_sha256": "619aad1b467af62eb244e78630746c7f94adb0226f74214970c55ff098879d86",
-   "target": "报",
+   "target": "纪事报",
    "disposition": "translated",
    "review": "draft",
    "review_source_sha256": null,
@@ -4521,11 +4521,11 @@
    "context": "newspaper page s1 (images s1c3a .. s1mast); mast top-title1, 1 English lines",
    "text_role": "story",
    "source_sha256": "b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67",
-   "target": "纪事",
+   "target": "伦敦",
    "disposition": "translated",
    "review": "draft",
    "review_source_sha256": null,
-   "reason": ""
+   "reason": "报头英文左边是短的 The、右边是长的 Chronicle，中文照这个比例排成“伦敦｜纪事报”，左右不失衡；报社在伦敦（日期行 LONDON）"
   },
   {
    "id": "bg:news-s1:top-title2",
@@ -4533,7 +4533,7 @@
    "context": "newspaper page s1 (images s1c3a .. s1mast); mast top-title2, 1 English lines",
    "text_role": "story",
    "source_sha256": "619aad1b467af62eb244e78630746c7f94adb0226f74214970c55ff098879d86",
-   "target": "报",
+   "target": "纪事报",
    "disposition": "translated",
    "review": "draft",
    "review_source_sha256": null,
