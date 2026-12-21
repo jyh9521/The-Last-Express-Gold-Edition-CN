@@ -91,12 +91,22 @@ def split_words(words):
     return chunks
 
 
-def make_cues(rec):
+COVER_MARGIN = 6      # ticks kept clear around the game's own cues
+
+
+def in_covered(t, covered):
+    return any(a - COVER_MARGIN <= t * TICKS <= b + COVER_MARGIN for a, b in covered)
+
+
+def make_cues(rec, covered=()):
     cues = []
     for seg in rec['segments']:
         if not keep_segment(seg, rec['language'], rec.get('forced')) or not seg['words']:
             continue
-        for chunk in split_words(seg['words']):
+        words = [w for w in seg['words'] if not in_covered((w[0] + w[1]) / 2, covered)]
+        if not words:
+            continue
+        for chunk in split_words(words):
             text = ''.join(w[2] for w in chunk).strip()
             if text and not NOISE.search(text):
                 cues.append([chunk[0][0], chunk[-1][1], text])
@@ -111,7 +121,14 @@ def make_cues(rec):
         if out and ta < out[-1][1]:
             ta = out[-1][1]
         tb = max(tb, ta + MIN_TICKS)
-        out.append([ta, tb, text])
+        for ca, cb in covered:       # never overlap the game's own subtitles
+            if ta < cb and tb > ca:
+                if ta >= ca:
+                    ta = cb
+                else:
+                    tb = ca
+        if tb - ta >= MIN_TICKS // 2:
+            out.append([ta, tb, text])
     return out
 
 
@@ -149,6 +166,15 @@ def main(argv=None):
             cues = make_cues(rec)
             if cues:
                 cue_data['sounds'][name] = {'kind': items[name]['kind'], 'cues': [c[:2] for c in cues]}
+                added += 1
+    # Sounds that already have the game's own subtitles get cues only for the speech outside
+    # them; build.py merges these cues into the existing SBE file ('merge').
+    for name in sorted(asr):
+        item = items.get(name)
+        if item and 'covered' in item and name not in cue_data['sounds']:
+            cues = make_cues(asr[name], item['covered'])
+            if cues:
+                cue_data['sounds'][name] = {'kind': item['kind'], 'merge': True, 'cues': [c[:2] for c in cues]}
                 added += 1
     cue_data['sounds'] = dict(sorted(cue_data['sounds'].items()))
     if added or a.rebuild_cues or not CUES.exists():

@@ -46,6 +46,18 @@ SBE 的时间是所属声音已播放的音频块数。SND 声音的头部记录
 - ADPCM 表由标准 IMA 步长表推出：差值 = 步长 ×(2k+1)/8（取整，上限 32767），下一步长索引按 IMA 调整表 −1,−1,−1,−1,2,4,6,8 变化。
 - 实现：[tools/tlecn/audio.py](../tools/tlecn/audio.py) 的 `nis_tracks`、`decode_adpcm`。
 
+## BG 背景图
+
+- 文件：`roms/BG.zip` 内 `COMMON/<名>.BG`（各语言共用）和 `EN/`、`FR/` 等语言目录（每种语言 194 或 195 个）。整个 zip 约 845 MB。
+- 可信度：已核实（全部 `EN/` 条目都能解码）。
+- 结构：16 字节头（u32 x、y、宽、高，通常 0、0、640、480），后面是一张普通 JPEG（JFIF）。
+- `EN/` 下与 `FR/` 不同的 183 张含英文：结局手写日记页 `end*`（15 张）、报纸 `f*`/`s*`、信件、电报、丽贝卡的日记 `rebjrn*`、诗、档案、时刻表、标题画面等。
+- 实现：[tools/tlecn/bgimages.py](../tools/tlecn/bgimages.py)。
+
+## 在原文件上改写 zip 的结尾
+
+`BG.zip` 太大，不整包复制。[tools/tlecn/zippatch.py](../tools/tlecn/zippatch.py) 从原中央目录的起点开始写：先写替换条目的新本地头和数据，再写完整的新中央目录和结尾记录，被替换条目的旧数据留在原位、不再被引用。中央目录之前的字节与原文件完全相同，所以安装只需写这段尾部并截断，卸载时把备份的原尾部写回。补丁包里是 `roms/BG.zip.tle-tail`，清单记录保留长度 `keep` 和改写后整个文件的哈希。
+
 ## XML 文本表
 
 - UTF-8，LF 换行，无 BOM。

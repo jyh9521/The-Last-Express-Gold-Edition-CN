@@ -107,16 +107,16 @@
    "role": "engine library (identity only, not patched)"
   },
   {
-   "path": "res/Ringbearer.ttf",
-   "size": 107280,
-   "sha256": "c280207c4855c19aacbff604539e730cc827883f0134bcf1d88deb8fdd6f6480",
-   "role": "TTF label font"
-  },
-  {
    "path": "res/RINGM.ttf",
    "size": 107280,
    "sha256": "c280207c4855c19aacbff604539e730cc827883f0134bcf1d88deb8fdd6f6480",
    "role": "TTF label font used by CCBi layouts"
+  },
+  {
+   "path": "res/Ringbearer.ttf",
+   "size": 107280,
+   "sha256": "c280207c4855c19aacbff604539e730cc827883f0134bcf1d88deb8fdd6f6480",
+   "role": "TTF label font"
   },
   {
    "path": "res/menus/bio/bio_en.xml",
@@ -237,6 +237,12 @@
    "size": 7427,
    "sha256": "3e1c2fb599edb4414f8bf6612017643fd84733773feea0318cbf7c82ca13d697",
    "role": "tutorial popups"
+  },
+  {
+   "path": "roms/BG.zip",
+   "size": 844756591,
+   "sha256": "f2417222f9ae5201c12ed91a814d597e39816efb880f290025e526f799b4e2b3",
+   "role": "background images (EN/ holds the language-specific ones)"
   },
   {
    "path": "roms/SBE.zip",

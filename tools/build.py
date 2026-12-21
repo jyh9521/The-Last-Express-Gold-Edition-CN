@@ -16,13 +16,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from tlecn import common, formats, resources as R, text as T  # noqa: E402
-from tlecn import bmfont, exepatch, fonts_config, images  # noqa: E402
+from tlecn import bgimages, bmfont, exepatch, fonts_config, images, zippatch  # noqa: E402
 
 PAYLOAD = common.BUILD_DIR / 'payload'
 VOICE_CUES = common.LOCALE_DIR / 'voice-cues.json'
 EXE = 'TheLastExpressSteam.exe'
 BACKUP_DIR = '_tle_zh_cn_backup'  # same as install.py
 SUBTITLE_MAX_WIDTH = 24  # full-width cells per subtitle line
+TAIL_SUFFIX = '.tle-tail'        # payload: new end of an archive patched in place
+TAIL_ORIG = '.tle-orig-tail'     # backup: the original end (same as install.py)
 
 
 def read_text(path):
@@ -104,7 +106,7 @@ def build_sbe(gdir, used_text):
         infos = zin.infolist()
         en = [i for i in infos if i.filename.upper().startswith(R.SBE_LANG + '/')]
         last_en = en[-1]
-        voice = voice_sbe({i.filename.upper() for i in infos}, used_text)
+        voice, merge = voice_sbe({i.filename.upper() for i in infos}, used_text)
         for info in infos:
             data = zin.read(info)
             name = info.filename
@@ -123,6 +125,10 @@ def build_sbe(gdir, used_text):
                     cue[2], cue[3] = formats.sbe_codes(top), formats.sbe_codes(bottom)
                     used_text.append(top + bottom)
                     touched = True
+                extra = merge.pop(base.upper(), None)
+                if extra:
+                    cues = sorted(cues + extra, key=lambda c: (c[0], c[1]))
+                    touched = True
                 if touched:
                     data = formats.sbe_build(cues)
                     changed += 1
@@ -138,6 +144,8 @@ def build_sbe(gdir, used_text):
                     vi.external_attr = info.external_attr
                     vi.create_system = info.create_system
                     zout.writestr(vi, vdata)
+    if merge:
+        raise ValueError(f'voice cues marked merge but no SBE in the game: {sorted(merge)}')
     write(R.SBE_ZIP, buf.getvalue())
     return {R.SBE_ZIP: changed, R.SBE_ZIP + ' (new voice subtitles)': len(voice)}
 
@@ -151,20 +159,21 @@ def sbe_ticks(kind, start, stop):
 
 
 def voice_sbe(existing, used_text):
-    """New EN/<NAME>.SBE files for English speech, from voice-cues.json and the voice translations."""
+    """Subtitles for speech the game leaves unsubtitled, from voice-cues.json and the voice
+    translations. Returns (new EN/<NAME>.SBE files, {NAME: cues to merge into the game's file})."""
     if not VOICE_CUES.exists():
-        return []
+        return [], {}
     cues = json.loads(VOICE_CUES.read_text(encoding='utf-8'))
     tr = common.read_translations('voice')
     if not tr:
-        return []
+        return [], {}
     tmap = {e['id']: e['target'] for e in tr['entries']
             if e['disposition'] == 'translated' and e['target']}
-    out = []
+    out, merge = [], {}
     for name, snd in sorted(cues['sounds'].items()):
         sbe_name = f'{R.SBE_LANG}/{name.upper()}.SBE'
-        if sbe_name.upper() in existing:
-            raise ValueError(f'{sbe_name} already exists in the game; remove it from voice-cues.json')
+        if (sbe_name.upper() in existing) != bool(snd.get('merge')):
+            raise ValueError(f'{sbe_name}: "merge" in voice-cues.json does not match the game files')
         rows = []
         for i, (start, stop) in enumerate(snd['cues']):
             start, stop = sbe_ticks(snd['kind'], start, stop)
@@ -177,9 +186,26 @@ def voice_sbe(existing, used_text):
                     raise ValueError(f'voice subtitle line too wide in {name} cue {i + 1}: {line!r}')
             rows.append([start, stop, formats.sbe_codes(top), formats.sbe_codes(bottom)])
             used_text.append(top + bottom)
-        if rows:
+        if rows and snd.get('merge'):
+            merge[name.upper()] = rows
+        elif rows:
             out.append((sbe_name, formats.sbe_build(rows)))
-    return out
+    return out, merge
+
+
+def build_bg(gdir):
+    """Ending journal pages in BG.zip, written as a new archive end (see zippatch)."""
+    tr = common.read_translations('voice')
+    targets = {e['id']: e['target'] for e in (tr['entries'] if tr else [])
+               if e['disposition'] == 'translated' and e['target']}
+    pages = bgimages.build_pages(gdir, targets)
+    if not pages:
+        return {}, []
+    keep, tail, sha, size = zippatch.build_tail(gdir / bgimages.BG_ZIP, pages)
+    write(bgimages.BG_ZIP + TAIL_SUFFIX, tail)
+    entry = {'path': bgimages.BG_ZIP, 'operation': 'tail', 'keep': keep, 'sha256': sha, 'size': size,
+             'tail': bgimages.BG_ZIP + TAIL_SUFFIX, 'tail_sha256': common.sha256_bytes(tail)}
+    return {bgimages.BG_ZIP: f'{len(pages)} ending pages'}, [entry]
 
 
 def build_exe(gdir):
@@ -200,12 +226,25 @@ def original_inputs(gdir):
     tmp = common.BUILD_DIR / 'inputs'
     if tmp.exists():
         shutil.rmtree(tmp)
+    journal_path = backup / 'journal.json'
+    journal = json.loads(journal_path.read_text(encoding='utf-8'))['files'] if journal_path.exists() else {}
     for e in common.load_manifest()['files']:
+        dst = tmp / e['path']
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        j = journal.get(e['path'], {})
+        if j.get('operation') == 'tail' and common.sha256_file(gdir / e['path']) == j['payload_sha256']:
+            # installed in place: original = unchanged start + the original end kept in the backup
+            with open(gdir / e['path'], 'rb') as f, open(dst, 'wb') as out:
+                left = j['keep']
+                while left:
+                    block = f.read(min(left, 1 << 22))
+                    out.write(block)
+                    left -= len(block)
+                out.write((backup / (e['path'] + TAIL_ORIG)).read_bytes())
+            continue
         src = backup / e['path']
         if not src.is_file() or common.sha256_file(src) != e['sha256']:
             src = gdir / e['path']
-        dst = tmp / e['path']
-        dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dst)
     print(f'patch is installed; using original files from {backup}')
     return tmp
@@ -258,18 +297,24 @@ def main(argv=None):
     report.update(build_sbe(gdir, used))
     report.update(images.build_images(gdir, PAYLOAD, used))
     report.update(build_exe(gdir))
+    bg_report, tails = build_bg(gdir)
+    report.update(bg_report)
     if not args.skip_fonts:
         report.update(build_fonts(gdir, used))
     manifest = common.load_manifest()
     originals = {e['path']: e for e in manifest['files']}
     files = []
+    for t in tails:
+        t['original_sha256'] = originals[t['path']]['sha256']
+        files.append(t)
     for p in sorted(PAYLOAD.rglob('*')):
-        if p.is_file():
+        if p.is_file() and not p.name.endswith(TAIL_SUFFIX):
             rel = p.relative_to(PAYLOAD).as_posix()
             orig = originals.get(rel)
             files.append({'path': rel, 'sha256': common.sha256_file(p), 'size': p.stat().st_size,
                           'operation': 'replace' if orig else 'add',
                           'original_sha256': orig['sha256'] if orig else None})
+    files.sort(key=lambda e: e['path'])
     out = {'input_manifest': manifest['id'], 'locale': common.LOCALE, 'files': files}
     (common.BUILD_DIR / 'payload-manifest.json').write_text(json.dumps(out, indent=1) + '\n', encoding='utf-8')
     for k, v in report.items():

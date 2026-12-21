@@ -5,6 +5,9 @@
   file byte for byte (only leaf text changed); every leaf with a target holds it.
 - SBE.zip: same entry names and order; non-English entries byte-identical; English
   subtitles keep cue count and timing; cue text equals the catalog target.
+- BG.zip (patched in place from the old central directory on): the patched archive's
+  bytes hash to the manifest value, every entry other than the ending pages is unchanged,
+  and each ending page keeps its 16-byte header and holds a 640x480 JPEG.
 - Fonts: every character of every built text exists in every built BMFont.
 - No-edit round trip: rebuilding XML with an empty mapping is byte-identical, and
   SBE parse -> build -> parse gives identical cues.
@@ -21,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from tlecn import common, formats, resources as R, text as T  # noqa: E402
 from tlecn.bmfont import parse_fnt, ZERO_WIDTH_BREAK  # noqa: E402
-from tlecn import exepatch, fonts_config  # noqa: E402
+from tlecn import bgimages, exepatch, fonts_config, zippatch  # noqa: E402
 
 PAYLOAD = common.BUILD_DIR / 'payload'
 
@@ -79,7 +82,7 @@ def check_sbe(gdir, errors, texts):
         if [i.filename for i in oi] != [i.filename for i in ni]:
             errors.append('SBE.zip: entry names or order changed')
             return
-        check_voice(zn, added, errors, texts)
+        merged = check_voice(zn, added, errors, texts)
         for a, b in zip(oi, ni):
             if (a.compress_type, a.date_time, a.external_attr) != (b.compress_type, b.date_time, b.external_attr):
                 errors.append(f'SBE.zip: metadata changed for {a.filename}')
@@ -91,6 +94,16 @@ def check_sbe(gdir, errors, texts):
                 continue
             co, _ = formats.sbe_parse(da)
             cn, used = formats.sbe_parse(db)
+            stem = a.filename.split('/', 1)[1].rsplit('.', 1)[0].upper()
+            if stem in merged:
+                rows = merged.pop(stem)
+                if [c[:2] for c in cn] != [c[:2] for c in sorted(co + rows, key=lambda c: (c[0], c[1]))]:
+                    errors.append(f'SBE.zip: merged cues out of place in {a.filename}')
+                    continue
+                if any(r not in cn for r in rows):
+                    errors.append(f'SBE.zip: {a.filename} differs from voice cues/translations')
+                texts.extend(r[2] + r[3] for r in rows)
+                cn = [c for c in cn if c not in rows]
             if formats.sbe_parse(formats.sbe_build(co))[0] != co:
                 errors.append(f'SBE.zip: no-edit round trip failed for {a.filename}')
             if len(co) != len(cn) or any(x[:2] != y[:2] for x, y in zip(co, cn)):
@@ -106,6 +119,8 @@ def check_sbe(gdir, errors, texts):
                     if (cue[2], cue[3]) != (formats.sbe_codes(top), formats.sbe_codes(bottom)):
                         errors.append(f'SBE.zip: {base} cue {i + 1} text differs from target')
                 texts.append(cue[2] + cue[3])
+        if merged:
+            errors.append(f'SBE.zip: voice cues to merge but no game SBE: {sorted(merged)}')
 
 
 def check_voice(zn, added, errors, texts):
@@ -115,7 +130,7 @@ def check_voice(zn, added, errors, texts):
     tr = common.read_translations('voice')
     tmap = {e['id']: e['target'] for e in (tr['entries'] if tr else [])
             if e['disposition'] == 'translated' and e['target']}
-    expected = {}
+    expected, merged = {}, {}
     for name, snd in cues.items():
         rows = []
         for i, (start, stop) in enumerate(snd['cues']):
@@ -124,11 +139,13 @@ def check_voice(zn, added, errors, texts):
             if t:
                 top, bottom = (t.split('\n') + [''])[:2]
                 rows.append([start, stop, formats.sbe_codes(top), formats.sbe_codes(bottom)])
-        if rows:
+        if rows and snd.get('merge'):
+            merged[name.upper()] = rows
+        elif rows:
             expected[f'{R.SBE_LANG}/{name.upper()}.SBE'] = rows
     if sorted(i.filename for i in added) != sorted(expected):
         errors.append(f'SBE.zip: added entries {len(added)} do not match voice cues {len(expected)}')
-        return
+        return merged
     for info in added:
         data = zn.read(info)
         cues_got, _ = formats.sbe_parse(data)
@@ -137,6 +154,7 @@ def check_voice(zn, added, errors, texts):
         if len(data) % formats.SBE_BLOCK:
             errors.append(f'SBE.zip: {info.filename} not padded')
         texts.extend(c[2] + c[3] for c in cues_got)
+    return merged
 
 
 def check_fonts(errors, texts):
@@ -207,6 +225,44 @@ def check_ttfs(errors, texts):
             errors.append(f'{rel}: family name must equal the file stem')
 
 
+def check_bg(gdir, errors):
+    pm = json.loads((common.BUILD_DIR / 'payload-manifest.json').read_text(encoding='utf-8'))
+    tails = [e for e in pm['files'] if e['operation'] == 'tail']
+    for e in tails:
+        tail = (PAYLOAD / e['tail']).read_bytes()
+        if common.sha256_bytes(tail) != e['tail_sha256']:
+            errors.append(f'{e["tail"]}: hash differs from the payload manifest')
+            continue
+        orig = gdir / e['path']
+        view = zippatch.Joined(orig, e['keep'], tail)
+        import hashlib
+        h = hashlib.sha256()
+        view.seek(0)
+        for block in iter(lambda: view.read(1 << 22), b''):
+            h.update(block)
+        if h.hexdigest() != e['sha256'] or view.size != e['size']:
+            errors.append(f'{e["path"]}: patched archive hash differs from the payload manifest')
+        view.seek(0)
+        with zipfile.ZipFile(orig) as zo, zipfile.ZipFile(view) as zn:
+            oi = {i.filename: i for i in zo.infolist()}
+            ni = {i.filename: i for i in zn.infolist()}
+            if list(oi) != list(ni):
+                errors.append(f'{e["path"]}: entry names or order changed')
+                continue
+            changed = [n for n in ni if (ni[n].CRC, ni[n].header_offset) != (oi[n].CRC, oi[n].header_offset)]
+            expect = {f'EN/{n}.BG' for n in bgimages.END_PAGES}
+            if not set(changed) <= expect:
+                errors.append(f'{e["path"]}: unexpected entries changed: {sorted(set(changed) - expect)[:5]}')
+            from PIL import Image
+            for n in changed:
+                new, old = zn.read(n), zo.read(n)
+                im = Image.open(io.BytesIO(new[16:]))
+                if new[:16] != old[:16] or im.size != (640, 480) or im.format != 'JPEG':
+                    errors.append(f'{e["path"]}: {n} header or image size wrong')
+        view.close()
+    return len(tails)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--game')
@@ -224,6 +280,7 @@ def main(argv=None):
     check_fonts(errors, texts)
     check_ttfs(errors, texts)
     check_exe(gdir, errors)
+    check_bg(gdir, errors)
     for e in errors[:50]:
         print('ERROR', e)
     print('PASS: payload read-back matches originals and catalogs' if not errors

@@ -6,13 +6,20 @@ import string
 from . import common
 
 VENDOR_FONTS = {
-    # file name -> (URL, SHA-256); both fonts are SIL Open Font License 1.1.
+    # file name -> (URL, SHA-256); all fonts are SIL Open Font License 1.1.
     'NotoSansSC[wght].ttf': (
         'https://github.com/google/fonts/raw/main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf',
         'a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da'),
     'NotoSerifSC[wght].ttf': (
         'https://github.com/google/fonts/raw/main/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf',
         '050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9'),
+    # handwriting for the ending journal pages in BG.zip
+    'LongCang-Regular.ttf': (
+        'https://github.com/google/fonts/raw/main/ofl/longcang/LongCang-Regular.ttf',
+        'e5bf2c3f24ef2327c6f136d8f73e2f9dfdf44896fdbeb35a9515f44777bb91bc'),
+    'OFL-LongCang.txt': (
+        'https://github.com/google/fonts/raw/main/ofl/longcang/OFL.txt',
+        '603546b7219a94bb59bf8294458194a5010119486354092b66a09a3fd61aeacc'),
     'OFL.txt': (
         'https://github.com/google/fonts/raw/main/ofl/notosanssc/OFL.txt',
         '1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9'),

@@ -17,7 +17,7 @@
 3. Save slots. After a save is deleted the slot button is set to a hard-coded
    "Slot N / New Game"; the operands are pointed at the translated text instead.
 3b. Save-file path buffer (engine bug). At start-up 0x49AE00-0x49B0B6 copies eight save-file
-   paths (%LOCALAPPDATA%\TheLastExpressSteam\<name>) into malloc'd buffers. Seven allocate
+   paths (%LOCALAPPDATA%/TheLastExpressSteam/<name>) into malloc'd buffers. Seven allocate
    length + 1; the last one (0x49B08F) allocates only the length, so strcpy writes the final
    zero one byte past the block. When the path length is a multiple of 8 (56 characters for a
    four-letter user name) that byte lands in the next heap block's header and the game dies

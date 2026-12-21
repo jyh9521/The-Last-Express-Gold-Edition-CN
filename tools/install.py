@@ -7,6 +7,11 @@ uninstall: restore backed-up originals for files that still hold this payload; f
            changed by someone else are reported and left alone.
 status:    report the state of every payload file.
 
+The game copies res/xml/bio_en.xml to %LOCALAPPDATA%/TheLastExpressSteam on first run to
+store which biographies are unlocked, and reads names from that copy afterwards. After
+install and uninstall the names and texts in that copy are replaced with the ones now in
+the game directory; the unlocked flags are kept.
+
 The payload is a directory containing payload-manifest.json next to the game-relative
 files (build/ after tools/build.py, or an extracted release package).
 """
@@ -14,12 +19,14 @@ files (build/ after tools/build.py, or an extracted release package).
 import argparse
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
 
 BACKUP_DIR = '_tle_zh_cn_backup'
 JOURNAL = 'journal.json'
+TAIL_ORIG = '.tle-orig-tail'
 
 
 def sha256_file(path):
@@ -100,6 +107,61 @@ def copy_atomic(src, dst):
             raise SystemExit(f'{dst} is in use; close the game and retry')
 
 
+BIO_REL = 'res/xml/bio_en.xml'
+BIO_FIELDS = ('name', 'body')
+
+
+def user_dir():
+    base = os.environ.get('LOCALAPPDATA')
+    return Path(base) / 'TheLastExpressSteam' if base else None
+
+
+def bio_blocks(text):
+    return {m.group(2): m for m in re.finditer(r'<bio>(.*?<num>\s*(\d+)\s*</num>.*?)</bio>', text, re.S)}
+
+
+def sync_user_bio(game):
+    """Copy bio names and texts from the game directory into the user's saved copy."""
+    d = user_dir()
+    user = d / 'bio_en.xml' if d else None
+    if not user or not user.is_file():
+        return
+    src = bio_blocks((game / BIO_REL).read_text(encoding='utf-8'))
+    text = user.read_text(encoding='utf-8')
+
+    def fix(m):
+        block = m.group(0)
+        s = src.get(m.group(2))
+        if not s:
+            return block
+        for f in BIO_FIELDS:
+            v = re.search(rf'<{f}>(.*?)</{f}>', s.group(0), re.S)
+            if v:
+                block = re.sub(rf'<{f}>.*?</{f}>', lambda _: f'<{f}>{v.group(1)}</{f}>', block, count=1, flags=re.S)
+        return block
+
+    new = re.sub(r'<bio>(.*?<num>\s*(\d+)\s*</num>.*?)</bio>', fix, text, flags=re.S)
+    if new != text:
+        tmp = user.with_name(user.name + '.tmp')
+        tmp.write_text(new, encoding='utf-8')
+        os.replace(tmp, user)
+        print(f'updated biography names in {user}')
+
+
+def write_tail(path, keep, tail):
+    """Patch a large archive in place: everything before `keep` stays, the rest becomes `tail`."""
+    with open(path, 'r+b') as f:
+        f.seek(keep)
+        f.write(tail)
+        f.truncate()
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def payload_src(files_root, e):
+    return files_root / safe_rel(e['tail'] if e['operation'] == 'tail' else e['path'])
+
+
 def install(game, payload_root):
     data, files_root = load(payload_root)
     backup = game / BACKUP_DIR
@@ -112,12 +174,13 @@ def install(game, payload_root):
         print('FAIL: nothing was changed')
         return 1
     for e in data['files']:
-        src = files_root / safe_rel(e['path'])
-        if not src.is_file() or sha256_file(src) != e['sha256']:
+        src = payload_src(files_root, e)
+        if not src.is_file() or sha256_file(src) != e.get('tail_sha256', e['sha256']):
             print(f'FAIL: payload file missing or corrupt: {e["path"]}; nothing was changed')
             return 1
     todo = [e for e in data['files'] if states[e['path']] != 'installed']
     if not todo:
+        sync_user_bio(game)
         print('PASS: payload already installed; nothing to do')
         return 0
     # Back up originals first and record the plan before touching game files.
@@ -125,7 +188,13 @@ def install(game, payload_root):
     journal_path = backup / JOURNAL
     journal = json.loads(journal_path.read_text(encoding='utf-8')) if journal_path.exists() else {'files': {}}
     for e in todo:
-        if e['operation'] == 'replace':
+        if e['operation'] == 'tail':
+            dst = backup / safe_rel(e['path'] + TAIL_ORIG)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            with open(game / safe_rel(e['path']), 'rb') as f:
+                f.seek(e['keep'])
+                dst.write_bytes(f.read())
+        elif e['operation'] == 'replace':
             dst = backup / safe_rel(e['path'])
             if not dst.exists() or sha256_file(dst) != e['original_sha256']:
                 copy_atomic(game / safe_rel(e['path']), dst)
@@ -134,15 +203,21 @@ def install(game, payload_root):
                 return 1
         journal['files'][e['path']] = {'operation': e['operation'], 'original_sha256': e['original_sha256'],
                                        'payload_sha256': e['sha256']}
+        if e['operation'] == 'tail':
+            journal['files'][e['path']]['keep'] = e['keep']
     journal['input_manifest'] = data['input_manifest']
     journal_path.write_text(json.dumps(journal, indent=1), encoding='utf-8')
     for e in todo:
-        copy_atomic(files_root / safe_rel(e['path']), game / safe_rel(e['path']))
+        if e['operation'] == 'tail':
+            write_tail(game / safe_rel(e['path']), e['keep'], payload_src(files_root, e).read_bytes())
+        else:
+            copy_atomic(files_root / safe_rel(e['path']), game / safe_rel(e['path']))
     failed = [e['path'] for e in data['files'] if classify(game, e) != 'installed']
     if failed:
         print('FAIL: verification failed for:', ', '.join(failed))
         print('Run uninstall to restore the backed-up originals.')
         return 1
+    sync_user_bio(game)
     print(f'PASS: installed {len(todo)} file(s); originals backed up in {backup}')
     return 0
 
@@ -162,6 +237,17 @@ def uninstall(game, payload_root):
             continue
         if current not in (info['payload_sha256'], None):
             conflicts.append(rel)
+            continue
+        if info['operation'] == 'tail':
+            src = backup / safe_rel(rel + TAIL_ORIG)
+            if current is None or not src.exists():
+                conflicts.append(rel + ' (backup missing)')
+                continue
+            write_tail(target, info['keep'], src.read_bytes())
+            if sha256_file(target) != info['original_sha256']:
+                conflicts.append(rel + ' (restore did not match the original)')
+                continue
+            restored += 1
             continue
         if info['operation'] == 'add':
             if target.exists():
@@ -183,6 +269,7 @@ def uninstall(game, payload_root):
         print(f'PARTIAL: restored {restored} file(s); backup kept in {backup}')
         return 1
     shutil.rmtree(backup)
+    sync_user_bio(game)
     print(f'PASS: restored {restored} file(s); backup removed')
     return 0
 
