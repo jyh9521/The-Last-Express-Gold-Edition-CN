@@ -12,6 +12,7 @@
 
 import argparse
 import io
+import json
 import sys
 import zipfile
 from pathlib import Path
@@ -72,9 +73,13 @@ def check_sbe(gdir, errors, texts):
     tmap = common.targets('subtitles')
     with zipfile.ZipFile(gdir / R.SBE_ZIP) as zo, zipfile.ZipFile(PAYLOAD / R.SBE_ZIP) as zn:
         oi, ni = zo.infolist(), zn.infolist()
+        orig_names = {i.filename for i in oi}
+        added = [i for i in ni if i.filename not in orig_names]
+        ni = [i for i in ni if i.filename in orig_names]
         if [i.filename for i in oi] != [i.filename for i in ni]:
             errors.append('SBE.zip: entry names or order changed')
             return
+        check_voice(zn, added, errors, texts)
         for a, b in zip(oi, ni):
             if (a.compress_type, a.date_time, a.external_attr) != (b.compress_type, b.date_time, b.external_attr):
                 errors.append(f'SBE.zip: metadata changed for {a.filename}')
@@ -101,6 +106,35 @@ def check_sbe(gdir, errors, texts):
                     if (cue[2], cue[3]) != (top, bottom):
                         errors.append(f'SBE.zip: {base} cue {i + 1} text differs from target')
                 texts.append(cue[2] + cue[3])
+
+
+def check_voice(zn, added, errors, texts):
+    cues_path = common.LOCALE_DIR / 'voice-cues.json'
+    cues = json.loads(cues_path.read_text(encoding='utf-8'))['sounds'] if cues_path.exists() else {}
+    tr = common.read_translations('voice')
+    tmap = {e['id']: e['target'] for e in (tr['entries'] if tr else [])
+            if e['disposition'] == 'translated' and e['target']}
+    expected = {}
+    for name, snd in cues.items():
+        rows = []
+        for i, (start, stop) in enumerate(snd['cues']):
+            t = tmap.get(f'voice:{name}:{i + 1:02d}')
+            if t:
+                top, bottom = (t.split('\n') + [''])[:2]
+                rows.append([start, stop, top, bottom])
+        if rows:
+            expected[f'{R.SBE_LANG}/{name.upper()}.SBE'] = rows
+    if sorted(i.filename for i in added) != sorted(expected):
+        errors.append(f'SBE.zip: added entries {len(added)} do not match voice cues {len(expected)}')
+        return
+    for info in added:
+        data = zn.read(info)
+        cues_got, _ = formats.sbe_parse(data)
+        if cues_got != expected[info.filename]:
+            errors.append(f'SBE.zip: {info.filename} differs from voice cues/translations')
+        if len(data) % formats.SBE_BLOCK:
+            errors.append(f'SBE.zip: {info.filename} not padded')
+        texts.extend(c[2] + c[3] for c in cues_got)
 
 
 def check_fonts(errors, texts):

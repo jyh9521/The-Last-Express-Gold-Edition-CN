@@ -19,6 +19,7 @@ from tlecn import common, formats, resources as R, text as T  # noqa: E402
 from tlecn import bmfont, fonts_config, images  # noqa: E402
 
 PAYLOAD = common.BUILD_DIR / 'payload'
+VOICE_CUES = common.LOCALE_DIR / 'voice-cues.json'
 SUBTITLE_MAX_WIDTH = 24  # full-width cells per subtitle line
 
 
@@ -98,7 +99,11 @@ def build_sbe(gdir, used_text):
     buf = io.BytesIO()
     changed = 0
     with zipfile.ZipFile(src_zip) as zin, zipfile.ZipFile(buf, 'w') as zout:
-        for info in zin.infolist():
+        infos = zin.infolist()
+        en = [i for i in infos if i.filename.upper().startswith(R.SBE_LANG + '/')]
+        last_en = en[-1]
+        voice = voice_sbe({i.filename.upper() for i in infos}, used_text)
+        for info in infos:
             data = zin.read(info)
             name = info.filename
             if name.upper().startswith(R.SBE_LANG + '/') and name.upper().endswith('.SBE'):
@@ -124,8 +129,46 @@ def build_sbe(gdir, used_text):
             zi.external_attr = info.external_attr
             zi.create_system = info.create_system
             zout.writestr(zi, data)
+            if info is last_en:
+                for vname, vdata in voice:
+                    vi = zipfile.ZipInfo(vname, date_time=info.date_time)
+                    vi.compress_type = info.compress_type
+                    vi.external_attr = info.external_attr
+                    vi.create_system = info.create_system
+                    zout.writestr(vi, vdata)
     write(R.SBE_ZIP, buf.getvalue())
-    return {R.SBE_ZIP: changed}
+    return {R.SBE_ZIP: changed, R.SBE_ZIP + ' (new voice subtitles)': len(voice)}
+
+
+def voice_sbe(existing, used_text):
+    """New EN/<NAME>.SBE files for English speech, from voice-cues.json and the voice translations."""
+    if not VOICE_CUES.exists():
+        return []
+    cues = json.loads(VOICE_CUES.read_text(encoding='utf-8'))
+    tr = common.read_translations('voice')
+    if not tr:
+        return []
+    tmap = {e['id']: e['target'] for e in tr['entries']
+            if e['disposition'] == 'translated' and e['target']}
+    out = []
+    for name, snd in sorted(cues['sounds'].items()):
+        sbe_name = f'{R.SBE_LANG}/{name.upper()}.SBE'
+        if sbe_name.upper() in existing:
+            raise ValueError(f'{sbe_name} already exists in the game; remove it from voice-cues.json')
+        rows = []
+        for i, (start, stop) in enumerate(snd['cues']):
+            target = tmap.get(f'voice:{name}:{i + 1:02d}')
+            if not target:
+                continue
+            top, bottom = split_lines(target, 2)
+            for line in (top, bottom):
+                if T.display_width(line) > SUBTITLE_MAX_WIDTH:
+                    raise ValueError(f'voice subtitle line too wide in {name} cue {i + 1}: {line!r}')
+            rows.append([start, stop, top, bottom])
+            used_text.append(top + bottom)
+        if rows:
+            out.append((sbe_name, formats.sbe_build(rows)))
+    return out
 
 
 def build_fonts(gdir, used_text):

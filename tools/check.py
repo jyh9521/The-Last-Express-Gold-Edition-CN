@@ -23,8 +23,8 @@ from tlecn import common  # noqa: E402
 from tlecn.text import display_width, is_wide  # noqa: E402
 import validate_catalog  # noqa: E402
 
-CATALOGS = ['ui', 'chapters', 'hints', 'tutorial', 'bio', 'credits', 'subtitles', 'images']
-LIMITS = {'hints': (2, 21), 'tutorial': (2, 22), 'subtitles': (2, 24)}
+CATALOGS = ['ui', 'chapters', 'hints', 'tutorial', 'bio', 'credits', 'subtitles', 'images', 'voice']
+LIMITS = {'hints': (2, 21), 'tutorial': (2, 22), 'subtitles': (2, 24), 'voice': (2, 24)}
 
 STYLE_EXCEPTIONS = {
     'ui:Popups-ach': 'closing half of a quoted achievement name; the executable supplies the opening quote',
@@ -49,6 +49,9 @@ def main(argv=None):
     args = ap.parse_args(argv)
     total_err = 0
     for name in CATALOGS:
+        if name == 'voice' and not (common.CATALOG_DIR / 'voice.json').exists():
+            print('voice: skipped (needs build/catalog/voice.json from tools/voice_catalog.py)')
+            continue
         cat = common.read_catalog(name)
         if cat is None:
             print(f'{name}: missing catalog')

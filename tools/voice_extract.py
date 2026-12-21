@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Export English speech that has no subtitle file, for transcription.
+
+Writes build/voice/audio/<NAME>.ogg (SND sounds) and <NAME>.wav (cut-scene tracks)
+plus build/voice/list.json. Sounds that already have an EN/<NAME>.SBE are skipped:
+they are the foreign-language lines the game subtitles itself.
+"""
+
+import argparse
+import json
+import sys
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from tlecn import audio, common, resources as R  # noqa: E402
+
+VOICE_DIR = common.BUILD_DIR / 'voice'
+SND_ZIP = 'roms/SND.zip'
+NIS_ZIP = 'roms/NIS.zip'
+SND_DIRS = ('EN', 'COMMON')
+NIS_EN_TRACK = 128
+
+
+def stem(name):
+    return name.rsplit('/', 1)[-1].rsplit('.', 1)[0].upper()
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--game')
+    a = ap.parse_args(argv)
+    gdir = common.game_dir(a.game)
+    problems = common.verify_inputs(gdir)
+    if problems:
+        print('\n'.join(problems))
+        return 1
+    with zipfile.ZipFile(gdir / R.SBE_ZIP) as z:
+        have_sbe = {stem(n) for n in z.namelist() if n.upper().startswith(R.SBE_LANG + '/') and n.upper().endswith('.SBE')}
+    out = VOICE_DIR / 'audio'
+    out.mkdir(parents=True, exist_ok=True)
+    items = []
+    with zipfile.ZipFile(gdir / SND_ZIP) as z:
+        for n in z.namelist():
+            top = n.split('/', 1)[0].upper()
+            if top not in SND_DIRS or not n.upper().endswith('.SND') or stem(n) in have_sbe:
+                continue
+            path = out / (stem(n) + '.ogg')
+            if not path.exists():
+                path.write_bytes(audio.snd_ogg(z.read(n)))
+            items.append({'name': stem(n), 'kind': 'snd', 'dir': top, 'file': path.name})
+    with zipfile.ZipFile(gdir / NIS_ZIP) as z:
+        for n in z.namelist():
+            if not n.upper().endswith('.NIS') or stem(n) in have_sbe:
+                continue
+            path = out / (stem(n) + '.wav')
+            if not path.exists():
+                pcm = audio.nis_track_pcm(z.read(n), NIS_EN_TRACK)
+                if not pcm:
+                    continue
+                audio.write_wav(path, pcm)
+            items.append({'name': stem(n), 'kind': 'nis', 'dir': '', 'file': path.name})
+    items.sort(key=lambda x: x['name'])
+    (VOICE_DIR / 'list.json').write_text(json.dumps(items, indent=1), encoding='utf-8')
+    print(f'PASS: {len(items)} sounds in {out}')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

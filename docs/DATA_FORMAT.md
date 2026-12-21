@@ -16,6 +16,7 @@
 | `bio.json` | 传记 | `bio:<num>:<name/body>` |
 | `credits.json` | 制作人员 | `credits:<段落序号>` |
 | `subtitles.json` | 字幕 | `sbe:<声音名>:<条目序号>` |
+| `voice.json` | 英语对白新增字幕 | `voice:<声音名>:<条目序号>` |
 | `images.json` | 图片文字 | `image:<图片路径>` |
 
 每条记录的字段：
@@ -33,3 +34,15 @@ python tools/set_targets.py subtitles my-updates.json
 ```
 
 `set_targets.py` 会把改动过的条目设回 `draft`。
+
+## 英语对白字幕
+
+英语对白原版没有字幕，原文来自语音识别，不来自游戏文件，所以流程和其他目录不同：
+
+1. `python tools/voice_extract.py` 导出没有字幕的英语声音到 `build/voice/audio/`。SND 是 Ogg，过场动画取 NIS 里的英语音轨转成 WAV。
+2. `tools/voice_asr.py` 用 faster-whisper 听写，结果在 `build/voice/asr.json`。需要单独的 Python 3.12 环境，安装方法写在脚本开头；`--beam 1 --pause 3` 可降低负载。
+3. `python tools/voice_catalog.py` 把听写切成字幕条。时间轴写进 [voice-cues.json](../locales/zh-CN/voice-cues.json)（提交，不含文字，单位 1/30 秒），英文原文只放在 `build/catalog/voice.json`。已有时间轴文件时不会覆盖，要重新切分用 `--rebuild-cues`。
+4. 译文在 `locales/zh-CN/translations/voice.json`。`intentional_empty` 是听写出的杂音或听不清的句子，不生成字幕。
+5. `build.py` 按时间轴和译文生成 `EN/<声音名>.SBE`，插在 `SBE.zip` 的 `EN/` 条目之后。
+
+没有听写结果也能构建：`build.py` 只读时间轴和译文。`check.py` 在缺少 `build/catalog/voice.json` 时跳过这一项。
