@@ -142,6 +142,14 @@ def build_sbe(gdir, used_text):
     return {R.SBE_ZIP: changed, R.SBE_ZIP + ' (new voice subtitles)': len(voice)}
 
 
+def sbe_ticks(kind, start, stop):
+    """voice-cues.json is in 1/30 s. SBE time counts the sound's audio blocks: 1/30 s for SND
+    files but 1/15 s for NIS cutscenes (1470 samples at 22050 Hz per block)."""
+    if kind == 'nis':
+        return start // 2, max(start // 2 + 1, (stop + 1) // 2)
+    return start, stop
+
+
 def voice_sbe(existing, used_text):
     """New EN/<NAME>.SBE files for English speech, from voice-cues.json and the voice translations."""
     if not VOICE_CUES.exists():
@@ -159,6 +167,7 @@ def voice_sbe(existing, used_text):
             raise ValueError(f'{sbe_name} already exists in the game; remove it from voice-cues.json')
         rows = []
         for i, (start, stop) in enumerate(snd['cues']):
+            start, stop = sbe_ticks(snd['kind'], start, stop)
             target = tmap.get(f'voice:{name}:{i + 1:02d}')
             if not target:
                 continue

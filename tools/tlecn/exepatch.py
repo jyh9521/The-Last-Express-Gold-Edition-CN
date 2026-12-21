@@ -10,6 +10,10 @@
    Chinese from those names, and Windows falls back per character to different system fonts.
    The push operands are pointed at "res/TLEsans.ttf" / "res/TLEsansB.ttf" (built by
    fonts_config.py).
+2b. Any other CCLabelTTF font. Some labels pass "" or "Helvetica" (the car name at the bottom
+   of the screen, for example). Every call to CCLabelTTF::create(text, font, size) and
+   CCLabelTTF::setFontName(font) now goes through LABEL_STUB (at 0x4EF400), which replaces a
+   font name that does not contain ".ttf" with "res/TLEsans.ttf" before jumping to the engine.
 3. Save slots. After a save is deleted the slot button is set to a hard-coded
    "Slot N / New Game"; the operands are pointed at the translated text instead.
 4. ASLR is turned off (DYNAMIC_BASE cleared), because the new code carries absolute addresses
@@ -72,6 +76,27 @@ SUBTITLE_CODE = bytes.fromhex(
 # First bytes of the replaced range, checked before patching.
 SUB_ORIGINAL_HEAD = bytes.fromhex('6a3c8d4424786a0050e82b270500')
 STRINGS_AT = 0x4EF300
+
+LABEL_STUB_AT = 0x4EF400
+TLESANS_AT = 0x4EF300  # first string placed; LABEL_STUB loads this address
+# create_stub: eax=[esp+8]; call fix; [esp+8]=eax; jmp [create IAT]
+# setfont_stub: eax=[esp+4]; call fix; [esp+4]=eax; jmp [setFontName IAT]
+# fix: if eax==0 or no ".ttf" in the string -> eax=TLESANS_AT (edx saved, ecx untouched)
+LABEL_STUB = bytes.fromhex(
+    '8b442408e81d00000089442408ff25e8c754008b442404e80a00000089442404ff25f0c7540085c07414'
+    '5289c2803a00740b813a2e747466740a42ebf05ab800f34e00c35ac3')
+CREATE_STUB, SETFONT_STUB = 0x4EF400, 0x4EF413
+CREATE_IAT, SETFONT_IAT = 0x54C7E8, 0x54C7F0
+CREATE_CALLS = [0x4044F6, 0x411F22, 0x4126BA, 0x420C36, 0x420CA0, 0x424AEF, 0x425B74, 0x425C61,
+                0x425F30, 0x425F83, 0x42B784, 0x42B936, 0x42BB54, 0x52383E, 0x523BA9, 0x523C18,
+                0x524307]
+SETFONT_CALLS = [0x409323, 0x413974, 0x41B55D, 0x41B587, 0x41B5B1, 0x41B5DB, 0x429E5C, 0x429E86,
+                 0x429EB0, 0x429EDA, 0x429F04, 0x429F2E, 0x42D018, 0x42D02F, 0x42D046, 0x42D05D,
+                 0x42D087, 0x526C8F]
+# mov reg,[IAT] (8B 35 = esi, 8B 1D = ebx) -> mov reg,stub
+REG_LOADS = [(0x41E284, CREATE_IAT, 'esi'), (0x4049F9, SETFONT_IAT, 'esi'),
+             (0x40783F, SETFONT_IAT, 'esi'), (0x41B600, SETFONT_IAT, 'ebx')]
+_MODRM = {'esi': (0x35, 0xBE), 'ebx': (0x1D, 0xBB)}
 
 FONT_REDIRECTS = {
     # push imm32 sites -> new font path
@@ -159,6 +184,23 @@ def patch(data, slot_texts):
         if im.get(site - 1, 5) != b'\x68' + struct.pack('<I', orig):
             raise ValueError(f'unexpected slot reference at {site:#x}')
         im.put(site, struct.pack('<I', place(slot_texts[n])))
+    if placed['res/TLEsans.ttf'] != TLESANS_AT:
+        raise ValueError('TLEsans path not at the address LABEL_STUB expects')
+    if cursor > LABEL_STUB_AT:
+        raise ValueError('strings overlap LABEL_STUB')
+    im.put(LABEL_STUB_AT, LABEL_STUB)
+    for calls, iat, stub in ((CREATE_CALLS, CREATE_IAT, CREATE_STUB),
+                             (SETFONT_CALLS, SETFONT_IAT, SETFONT_STUB)):
+        for site in calls:
+            if im.get(site, 6) != b'\xff\x15' + struct.pack('<I', iat):
+                raise ValueError(f'unexpected label call at {site:#x}')
+            im.put(site, b'\xe8' + struct.pack('<i', stub - (site + 5)) + b'\x90')
+    for site, iat, reg in REG_LOADS:
+        modrm, mov_imm = _MODRM[reg]
+        if im.get(site, 6) != bytes([0x8B, modrm]) + struct.pack('<I', iat):
+            raise ValueError(f'unexpected register load at {site:#x}')
+        stub = CREATE_STUB if iat == CREATE_IAT else SETFONT_STUB
+        im.put(site, bytes([mov_imm]) + struct.pack('<I', stub) + b'\x90')
     flags = struct.unpack_from('<H', im.d, im.dllchar)[0]
     struct.pack_into('<H', im.d, im.dllchar, flags & ~0x0040)
     return bytes(im.d)
@@ -170,4 +212,6 @@ def patched_ranges():
     for _orig, sites in FONT_REDIRECTS.values():
         r += [(s, 4) for s in sites]
     r += [(site, 4) for _o, site in SLOT_SITES.values()]
+    r += [(site, 6) for site in CREATE_CALLS + SETFONT_CALLS]
+    r += [(site, 6) for site, _i, _r in REG_LOADS]
     return r

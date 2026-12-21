@@ -109,6 +109,7 @@ def check_sbe(gdir, errors, texts):
 
 
 def check_voice(zn, added, errors, texts):
+    import build  # noqa: E402
     cues_path = common.LOCALE_DIR / 'voice-cues.json'
     cues = json.loads(cues_path.read_text(encoding='utf-8'))['sounds'] if cues_path.exists() else {}
     tr = common.read_translations('voice')
@@ -118,6 +119,7 @@ def check_voice(zn, added, errors, texts):
     for name, snd in cues.items():
         rows = []
         for i, (start, stop) in enumerate(snd['cues']):
+            start, stop = build.sbe_ticks(snd['kind'], start, stop)
             t = tmap.get(f'voice:{name}:{i + 1:02d}')
             if t:
                 top, bottom = (t.split('\n') + [''])[:2]
