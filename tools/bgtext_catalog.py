@@ -8,6 +8,10 @@ locales/zh-CN/bg-layout.json (committed, no text). Every block in the layout get
 ID 'bg:<image>:<block>'.
 
     {"telcath1": {"01": "transcribed line", "02": "..."}, ...}
+
+The newspapers are typeset from locales/zh-CN/news-layout.json instead: one entry per
+article, heading or line of a page, ID 'bg:news-<page>:<item>', transcribed under
+"news-<page>" in the same file.
 """
 
 import json
@@ -16,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from tlecn import common  # noqa: E402
+from tlecn import common, newspaper  # noqa: E402
 
 LAYOUT = common.LOCALE_DIR / 'bg-layout.json'
 TRANSCRIPTS = common.BUILD_DIR / 'bg' / 'transcripts.json'
@@ -47,6 +51,17 @@ def main(argv=None):
             ctx = f'image roms/BG.zip EN/{name}.BG; {page.get("what", "document")}; block {blk["id"]}'
             fresh.append(common.new_entry(f'bg:{name}:{blk["id"]}', f'bg:{name}', ctx,
                                           blk.get('role', page.get('role', 'other')), text))
+    for pname, paper in sorted(newspaper.load().items()):
+        shown = sorted(newspaper.images({pname: paper}))
+        for it in paper['items']:
+            text = src.get(f'news-{pname}', {}).get(it['id'])
+            if text is None:
+                missing.append(f'news-{pname}:{it["id"]}')
+                continue
+            ctx = (f'newspaper page {pname} (images {shown[0]} .. {shown[-1]}); '
+                   f'{it["kind"]} {it["id"]}, {it.get("n", 1)} English lines')
+            fresh.append(common.new_entry(f'bg:news-{pname}:{it["id"]}', f'bg:news-{pname}', ctx,
+                                          'story', text))
     if missing:
         raise SystemExit('no transcription for: ' + ', '.join(missing[:20]))
     total, retired = common.merge('bgtext', 'transcribed:' + common.load_manifest()['id'], fresh)

@@ -155,7 +155,9 @@ def document_page(jpeg, spec, texts, plates=()):
 
 def changed_entries():
     """Every BG.zip entry the patch may replace."""
-    return {f'EN/{n}.BG' for n in END_PAGES} | {f'EN/{n}.BG' for n in layout_pages()}
+    from . import newspaper
+    return ({f'EN/{n}.BG' for n in END_PAGES} | {f'EN/{n}.BG' for n in layout_pages()}
+            | {f'EN/{n}.BG' for n in newspaper.images()})
 
 
 def build_pages(gdir, voice_targets, bg_targets=None):
@@ -180,4 +182,6 @@ def build_pages(gdir, voice_targets, bg_targets=None):
             entry = f'EN/{name}.BG'
             data = z.read(entry)
             out[entry] = data[:16] + journal_page(data[16:], text, font_path)
+        from . import newspaper
+        out.update(newspaper.build(z, bg_targets))
     return out
