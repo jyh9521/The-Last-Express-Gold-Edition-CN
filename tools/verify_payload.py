@@ -197,9 +197,10 @@ def check_ttfs(errors, texts):
         missing = needed - set(cmap)
         if missing:
             errors.append(f'{rel}: missing {len(missing)} character(s)')
-        for cp in fonts_config.BLANK_CHARS:
-            if cp not in cmap or font['hmtx'][cmap[cp]][0] != 0:
-                errors.append(f'{rel}: U+{cp:04X} must be a zero-width glyph')
+        upem = font['head'].unitsPerEm
+        for cp, em in fonts_config.BLANK_CHARS.items():
+            if cp not in cmap or font['hmtx'][cmap[cp]][0] != round(em * upem):
+                errors.append(f'{rel}: U+{cp:04X} must be a blank glyph {em} em wide')
         if font['name'].getDebugName(1) != rel.rsplit('/', 1)[1][:-4]:
             errors.append(f'{rel}: family name must equal the file stem')
 

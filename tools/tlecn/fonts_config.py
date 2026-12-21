@@ -46,9 +46,11 @@ TTFS = {
     'res/TLEsans.ttf': (SANS, 500),
     'res/TLEsansB.ttf': (SANS, 700),
 }
-# Zero-width blank glyphs: U+200A is the line-break marker inserted between Chinese characters,
-# U+FFFD is what a half-revealed UTF-8 character turns into during the typewriter effect.
-BLANK_CHARS = (0x200A, 0xFFFD)
+# Blank glyphs. U+200A is the line-break marker inserted between Chinese characters: zero width.
+# U+FFFD is what a half-revealed UTF-8 character turns into during the typewriter effect: one em
+# wide, so the line keeps a place for the coming character and a label whose text is only a
+# partial character still has a non-zero size (a zero-size GDI text bitmap is a failure path).
+BLANK_CHARS = {0x200A: 0, 0xFFFD: 1.0}
 
 
 def check_vendor():
@@ -61,22 +63,21 @@ def check_vendor():
         raise SystemExit(f'missing or changed vendor fonts: {missing}; run python tools/fetch_fonts.py')
 
 
-def add_blank_glyphs(font, codepoints):
+def add_blank_glyphs(font, widths):
+    """Map each code point to an outline-free glyph; widths are in em."""
     from fontTools.ttLib.tables._g_l_y_f import Glyph
-    order = font.getGlyphOrder()
-    name = 'uniBlank'
-    if name not in order:
-        font.setGlyphOrder(order + [name])
+    upem = font['head'].unitsPerEm
+    for cp, em in widths.items():
+        name = f'blank{cp:04X}'
+        font.setGlyphOrder(font.getGlyphOrder() + [name])
         font['glyf'][name] = Glyph()
-        font['hmtx'][name] = (0, 0)
+        font['hmtx'][name] = (round(em * upem), 0)
         if 'vmtx' in font:
-            font['vmtx'][name] = (0, 0)
-        font['maxp'].numGlyphs = len(font.getGlyphOrder())
-    for table in font['cmap'].tables:
-        if table.isUnicode():
-            for cp in codepoints:
-                if cp <= 0xFFFF or table.format in (12, 13):
-                    table.cmap[cp] = name
+            font['vmtx'][name] = (upem, 0)
+        for table in font['cmap'].tables:
+            if table.isUnicode():
+                table.cmap[cp] = name
+    font['maxp'].numGlyphs = len(font.getGlyphOrder())
 
 
 def build_ttf(chars, src, wght, family):
