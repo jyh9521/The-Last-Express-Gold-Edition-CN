@@ -254,6 +254,15 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
         rep = cv2.dilate(m.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=layout.get('grow', 1)) > 0
         if region is not None:
             rep &= region
+            pm = blk.get('paper_min', layout.get('paper_min', 0))
+            if pm:
+                # (the polygon may take in the dark edge of the page, which painted over
+                # came out as a white tab past the page: what is dark and joined to the
+                # dark round the book is never ink)
+                n_, lab_ = cv2.connectedComponents((gray < pm).astype(np.uint8), connectivity=8)
+                edge = np.unique(np.r_[lab_[0], lab_[-1], lab_[:, 0], lab_[:, -1]])
+                outside = np.isin(lab_, edge[edge > 0])
+                rep &= ~(cv2.dilate(outside.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
         # hand-placed touch-ups: small rects where every darker mark is ink (a stroke that
         # sits on a fold or shadow and so escaped the paper test above)
         for ex in blk.get('erase', []):

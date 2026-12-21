@@ -5667,7 +5667,8 @@
       8
      ],
      "thicken": 3,
-     "crisp": 0.75
+     "crisp": 0.75,
+     "paper_min": 90
     }
    ]
   },
@@ -5944,7 +5945,8 @@
       8
      ],
      "thicken": 3,
-     "crisp": 0.75
+     "crisp": 0.75,
+     "paper_min": 90
     }
    ]
   },
