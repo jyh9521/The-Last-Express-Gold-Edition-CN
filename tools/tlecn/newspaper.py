@@ -966,6 +966,53 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
+def erase_band(img, rects, seed=4):
+    """Lines of small type in the whole-page view, each in a strip a few pixels high,
+    often between two printed rules: every row of the box that is a rule (dark almost
+    the whole way across) is kept; the rest is laid afresh with the paper of the strip
+    and the rows next to it (the pixels clear of any print), with the paper's grain."""
+    import cv2
+    import numpy as np
+    f = img.astype(np.float32)
+    g = f.mean(2)
+    H, W = g.shape
+    out = f.copy()
+    rng = np.random.default_rng(seed)
+    for x0, y0, x1, y1 in rects:
+        # (a little wider: the measured boxes cut off the last letter's edge)
+        x0, x1 = max(0, int(np.floor(x0)) - 6), min(W, int(np.ceil(x1)) + 6)
+        y0, y1 = max(0, int(np.floor(y0))), min(H, int(np.ceil(y1)))
+        if x1 - x0 < 3 or y1 - y0 < 2:
+            continue
+        m = 5
+        bx0, bx1, by0, by1 = max(0, x0 - 12), min(W, x1 + 12), max(0, y0 - m), min(H, y1 + m)
+        sg = g[by0:by1, bx0:bx1]
+        sf = f[by0:by1, bx0:bx1]
+        # the paper level along the strip: a high percentile over a few columns
+        top = cv2.GaussianBlur(np.percentile(sg, 90, axis=0).astype(np.float32)[None], (0, 0), 6)[0]
+        dark = sg < 0.86 * top[None]
+        # (a rule runs on past the box at both ends, and has no gaps; a line of bold type
+        # can be dark most of the way across its box, but not beyond it)
+        rule_row = dark.mean(1) > 0.92
+        # (and a column rule, dark down the whole strip, the same)
+        rule_col = dark.mean(0) > 0.8
+        paper = ~(cv2.dilate(dark.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & ~rule_row[:, None] & ~rule_col[None]
+        est = _normconv(sf, paper.astype(np.float32), ((16, 0), (8, 0.05), (4, 0.15)))
+        hp = (sg - cv2.GaussianBlur(sg, (0, 0), 1.5))[paper]
+        amount = min(4.0, 1.4826 * float(np.median(np.abs(hp)))) if hp.size > 20 else 2.0
+        est = est + rng.normal(0, amount, sg.shape).astype(np.float32)[..., None] * 0.7
+        rows = np.arange(by0, by1)
+        sel = np.zeros(sg.shape, bool)
+        sel[(rows >= y0) & (rows < y1)] = True
+        sel[:, :max(0, x0 - bx0)] = False
+        sel[:, x1 - bx0:] = False
+        sel &= ~rule_row[:, None]
+        sel &= ~(cv2.dilate(rule_col.astype(np.uint8)[None], np.ones((1, 3), np.uint8))[0] > 0)[None]
+        o = out[by0:by1, bx0:bx1]
+        o[sel] = est[sel]
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
 def erase_solid(img, rects, thresh=0.15, grow=2, seed=3, keep_rules=False):
     """For big, heavy letters (the masthead): the paper round them, averaged inwards.
     The light is a wide closing of the image (the strokes are thicker than erase() expects),
@@ -1113,7 +1160,9 @@ def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None,
         else:
             src = cv2.GaussianBlur(cov_heads, (0, 0), 0.45 / s)
             part = cv2.warpAffine(src, T, (w, h), flags=cv2.INTER_LINEAR, borderValue=0)
-        clean = erase(img, rects, thresh=0.1, kernel=5, rule_len=0, grow=1)
+        # (a line of small type between two rules: laid afresh from the paper rows of its
+        # own strip, the rules kept; patched letter by letter it left a grey mottled band)
+        clean = erase_band(img, rects)
         if solid:
             clean = erase_solid(clean, solid)
         return lay_ink(clean, part, ink, 0, paper.get('strength', 0.95), paper.get('mast_gamma', 0.7))
