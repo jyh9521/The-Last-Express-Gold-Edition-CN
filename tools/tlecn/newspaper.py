@@ -33,7 +33,11 @@ KINDS = {
     'small': ('NotoSerifSC[wght].ttf', 700, 1.12, True),
     'body': ('NotoSerifSC[wght].ttf', 500, None, False),
     'line': ('NotoSerifSC[wght].ttf', 500, None, False),
+    # a place name on a map, along its own baseline (`line`), upright stacked when
+    # `vertical`, letter-spaced along the line when `spread`
+    'label': ('NotoSansSC[wght].ttf', 500, None, True),
 }
+SERIF = 'NotoSerifSC[wght].ttf'
 TOKEN = re.compile(r'[A-Za-z0-9][A-Za-z0-9.,:%/\'’-]*|\s|.', re.S)
 NO_START = '，。、；：！？”’）》」』…—·%'
 NO_END = '“‘（《「『'
@@ -96,6 +100,140 @@ def draw_justified(d, x0, y, line, font, width, last):
         x += w + gap
 
 
+def _draw_label(canvas, it, text, origin, S):
+    """A map label: its characters along the baseline it['line'] (page pixels)."""
+    import math
+    from PIL import Image, ImageChops, ImageDraw
+    fname = SERIF if it.get('serif') else KINDS['label'][0]
+    font = _font(fname, round(it['size'] * S), it.get('weight', 500))
+    x0, y0, x1, y1 = it['line']
+    chars = [c for c in text if c != ' ']
+    n = len(chars)
+    ang = math.degrees(math.atan2(-(y1 - y0), x1 - x0))
+
+    def paste(t, cx, cy, rot):
+        w = int(font.getlength(t)) + 8
+        hgt = int(font.size * 1.4) + 8
+        im = Image.new('L', (w, hgt), 0)
+        bb = font.getbbox('国')
+        ImageDraw.Draw(im).text((4, hgt / 2 - (bb[1] + bb[3]) / 2), t, font=font, fill=255)
+        if rot:
+            im = im.rotate(rot, resample=Image.BICUBIC, expand=True)
+        px = int(round((cx - origin[0]) * S - im.width / 2))
+        py = int(round((cy - origin[1]) * S - im.height / 2))
+        box = (px, py, px + im.width, py + im.height)
+        canvas.paste(ImageChops.lighter(canvas.crop(box), im), box)
+
+    if it.get('vertical'):
+        # stacked upright from the line's top end to its bottom end
+        ya, yb = sorted((y0, y1))
+        xm = (x0 + x1) / 2
+        step = (yb - ya) / max(1, n - 1) if it.get('spread') else it['size'] * 1.05
+        top = ya if it.get('spread') else (ya + yb) / 2 - step * (n - 1) / 2
+        for i, c in enumerate(chars):
+            paste(c, xm, top + i * step, 0)
+    elif it.get('spread') and n > 1:
+        for i, c in enumerate(chars):
+            t = i / (n - 1)
+            paste(c, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, ang)
+    else:
+        paste(''.join(chars), (x0 + x1) / 2, (y0 + y1) / 2, ang)
+
+
+def label_polys(paper, to_image):
+    """The places to clear for the map labels and the `force` items, as polygons in image
+    pixels; to_image maps page (x, y) to image (x, y)."""
+    import math
+    polys = []
+    for it in paper['items']:
+        if it['kind'] == 'label' and it.get('boxes'):
+            for x0, y0, x1, y1 in it['boxes']:
+                polys.append([to_image(x, y) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))])
+            continue
+        if it['kind'] == 'label':
+            x0, y0, x1, y1 = it.get('band', it['line'])
+            L = math.hypot(x1 - x0, y1 - y0) or 1
+            ux, uy = (x1 - x0) / L, (y1 - y0) / L
+            hh = it['h'] / 2 + 1.5
+            pad = it.get('pad', 2)
+            ax, ay = x0 - ux * pad, y0 - uy * pad
+            bx, by = x1 + ux * pad, y1 + uy * pad
+            pts = [(ax - uy * hh, ay + ux * hh), (bx - uy * hh, by + ux * hh),
+                   (bx + uy * hh, by - ux * hh), (ax + uy * hh, ay - ux * hh)]
+        elif it.get('force'):
+            x0, y0, x1, y1 = it['rect']
+            pts = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        else:
+            continue
+        polys.append([to_image(x, y) for x, y in pts])
+    return polys
+
+
+def force_mask(img, paper, to_image):
+    """Where to clear for the map labels (and the `force` items) in this image. A
+    letter-spaced label is cleared letter by letter: the roads and rivers that run
+    between its letters stay."""
+    import math
+    import cv2
+    import numpy as np
+    h, w = img.shape[:2]
+    g = img.astype(np.float32).mean(2)
+    light = cv2.GaussianBlur(cv2.medianBlur(g.astype(np.uint8), 15).astype(np.float32), (0, 0), 2)
+    dark = (light - g) / np.maximum(light, 4) > 0.2
+    m = np.zeros((h, w), bool)
+    for it in paper['items']:
+        polys = label_polys({'items': [it]}, to_image)
+        if not polys:
+            continue
+        pm = poly_mask((h, w), polys)
+        if it['kind'] != 'label' or not it.get('spread') or it.get('boxes'):
+            m |= pm
+            continue
+        # the band's axis in the image
+        x0, y0, x1, y1 = it.get('band', it['line'])
+        a = np.array(to_image(x0, y0), float)
+        b = np.array(to_image(x1, y1), float)
+        L = float(np.hypot(*(b - a))) or 1.0
+        u = (b - a) / L
+        ys, xs = np.nonzero(pm & dark)
+        if not len(xs):
+            continue
+        t = ((xs - a[0]) * u[0] + (ys - a[1]) * u[1])
+        lo = int(math.floor(t.min())) - 2
+        hist = np.bincount((t - lo).astype(int))
+        on = hist >= 2
+        # close small gaps inside a letter, then keep runs a letter wide
+        on = cv2.morphologyEx(on.astype(np.uint8)[None, :], cv2.MORPH_CLOSE, np.ones((1, 4), np.uint8))[0] > 0
+        runs, start = [], None
+        for i, v in enumerate(list(on) + [False]):
+            if v and start is None:
+                start = i
+            elif not v and start is not None:
+                if i - start >= 4:
+                    runs.append((start + lo - 2, i + lo + 2))
+                start = None
+        ty = ((xs - a[0]) * -u[1] + (ys - a[1]) * u[0])
+        sel = np.zeros(len(xs), bool)
+        for r0, r1 in runs:
+            sel |= (t >= r0) & (t < r1)
+        yy, xx = np.mgrid[0:h, 0:w]
+        T = (xx - a[0]) * u[0] + (yy - a[1]) * u[1]
+        keep_band = np.zeros((h, w), bool)
+        for r0, r1 in runs:
+            keep_band |= (T >= r0) & (T < r1)
+        m |= pm & keep_band
+    return m
+
+
+def poly_mask(shape, polys):
+    import cv2
+    import numpy as np
+    m = np.zeros(shape, np.uint8)
+    for p in polys:
+        cv2.fillPoly(m, [np.round(np.array(p) * 4).astype(np.int32)], 1, lineType=cv2.LINE_8, shift=2)
+    return m.astype(bool)
+
+
 def page_canvas(paper, texts):
     """Coverage (0..1) of the Chinese for the whole page, page pixels, plus its origin."""
     import numpy as np
@@ -112,6 +250,9 @@ def page_canvas(paper, texts):
         kind = it['kind']
         fname, weight, rel, centred = KINDS[kind]
         weight = it.get('weight', weight)
+        if kind == 'label':
+            _draw_label(canvas, it, text, (x0, y0), S)
+            continue
         rx0, ry0, rx1, ry1 = it['rect']
         if kind in ('body', 'line'):
             size = it.get('size', body['size'])
@@ -210,7 +351,8 @@ def _normconv(src, w, steps):
     return out
 
 
-def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=5, seed=1, paper='close', grow=5):
+def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=5, seed=1, paper='close', grow=5,
+          force=None):
     """The image with every printed mark inside `rects` replaced by paper (ruled lines kept).
     Newsprint is plain paper under smooth light (the view's vignette, a fold's shadow):
     the light is averaged from the clean paper round the print (twice: the first guess
@@ -224,6 +366,9 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
     inside = np.zeros(g.shape, bool)
     for x0, y0, x1, y1 in rects:
         inside[max(0, int(y0)):int(y1), max(0, int(x0)):int(x1)] = True
+    # `force`: cleared even inside the kept areas and across the column rules
+    force = np.zeros(g.shape, bool) if force is None else force
+    inside |= force
     # the light: the median of a window is the paper (print covers well under half of
     # it), follows a vignette's slope, and includes the slight brightening the image's
     # sharpening gave the paper round the print, so the repair matches what surrounds it
@@ -231,7 +376,7 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
     light = cv2.medianBlur(np.clip(g, 0, 255).astype(np.uint8), k).astype(np.float32)
     light = np.maximum(cv2.GaussianBlur(light, (0, 0), 2), 4)
     rules = rule_mask(img, rule_len, rule_h) if rule_len else np.zeros(g.shape, bool)
-    ink = ((light - g) / light > thresh) & inside & ~rules
+    ink = ((light - g) / light > thresh) & inside & ~(rules & ~force)
     paperw = ~(cv2.dilate((ink | rules).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=grow + 1) > 0)
     pw = paperw.astype(np.float32)
     colour = _normconv(f / light[..., None], pw, ((40, 0), (12, 0.1)))
@@ -243,9 +388,16 @@ def erase(img, rects, keep_rects=(), thresh=0.14, kernel=9, rule_len=28, rule_h=
         near = _normconv(f, pw, ((10, 0), (5, 0.15), (2.5, 0.3)))
         a = np.clip(cv2.GaussianBlur(pw, (0, 0), 10) / 0.12, 0, 1)[..., None]
         est = near * a + est * (1 - a)
+    elif force.any():
+        # a cleared map label in a view: the paper just clear of it, as on the close-ups
+        near = _normconv(f, pw, ((10, 0), (5, 0.15), (2.5, 0.3)))
+        fz = cv2.GaussianBlur(force.astype(np.float32), (0, 0), 2)[..., None]
+        est = near * fz + est * (1 - fz)
     rep = (cv2.dilate(ink.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=grow) > 0) & inside & ~rules
     for x0, y0, x1, y1 in keep_rects:
-        rep[max(0, int(y0)):int(y1), max(0, int(x0)):int(x1)] = False
+        rep[max(0, int(y0)):max(0, int(y1)), max(0, int(x0)):max(0, int(x1))] = False
+    if force.any():
+        rep |= (cv2.dilate((ink & force).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=max(1, grow)) > 0) & force
     # the paper's own grain, as strong (relative to brightness) as on the clean paper
     rng = np.random.default_rng(seed)
     noise = cv2.GaussianBlur(rng.normal(0, 1, g.shape).astype(np.float32), (0, 0), 0.7)
@@ -288,25 +440,34 @@ def column_rects(paper, ox, w=476, h=476, pad=3):
             if edges[i + 1] - edges[i] > 4]
 
 
-def render_image(name, img, paper, cov, origin, cov_heads=None):
+def _window(cov, ox, oy, h, w):
+    import numpy as np
+    part = np.zeros((h, w), np.float32)
+    sx0, sy0 = max(0, -ox), max(0, -oy)
+    ex, ey = min(w, cov.shape[1] - ox), min(h, cov.shape[0] - oy)
+    if ex > sx0 and ey > sy0:
+        part[sy0:ey, sx0:ex] = cov[oy + sy0:oy + ey, ox + sx0:ox + ex]
+    return part
+
+
+def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None):
     import cv2
     import numpy as np
     ink = paper.get('ink', [34, 30, 26])
     h, w = img.shape[:2]
     if name in paper['slices']:
         ox, oy = paper['slices'][name]
-        keep = [[k[0] - ox, k[1] - oy, k[2] - ox, k[3] - oy] for k in paper.get('keep', [])]
-        clean = erase(img, column_rects(paper, ox, w, h), keep)
+        # `map_shift`: where a close-up shows the edge of a map that the views place a
+        # little differently, the map's own things (kept area, labels) move with it
+        sx, sy = paper.get('map_shift', {}).get(name, (0, 0))
+        mx, my = ox - sx, oy - sy
+        keep = [[k[0] - mx, k[1] - my, k[2] - mx, k[3] - my] for k in paper.get('keep', [])]
+        force = force_mask(img, paper, lambda x, y: (x - mx, y - my))
+        clean = erase(img, column_rects(paper, ox, w, h), keep, force=force)
         # the slice's window on the page canvas
-        part = np.zeros((h, w), np.float32)
-        cx0, cy0 = ox - origin[0], oy - origin[1]
-        sx0, sy0 = max(0, -cx0), max(0, -cy0)
-        ex, ey = min(w, cov.shape[1] - cx0), min(h, cov.shape[0] - cy0)
-        if ex > sx0 and ey > sy0:
-            part[sy0:ey, sx0:ex] = cov[cy0 + sy0:cy0 + ey, cx0 + sx0:cx0 + ex]
-        for k in keep:
-            x0, y0 = max(0, int(k[0])), max(0, int(k[1]))
-            part[y0:int(k[3]), x0:int(k[2])] = 0
+        part = _window(cov, ox - origin[0], oy - origin[1], h, w)
+        if (sx or sy) and cov_labels is not None:
+            part = np.maximum(part, _window(cov_labels, mx - origin[0], my - origin[1], h, w))
         return lay_ink(clean, part, ink, paper.get('blur', 0.35), paper.get('strength', 0.95))
     M = np.array(paper['views'][name], np.float64)
     # page -> view, with the canvas origin folded in
@@ -317,7 +478,7 @@ def render_image(name, img, paper, cov, origin, cov_heads=None):
         # only the headings (still legible) are replaced
         rects = []
         for it in paper['items']:
-            if it['kind'] in ('body', 'line'):
+            if it['kind'] in ('body', 'line', 'label'):
                 continue
             x0, y0, x1, y1 = it['rect']
             p0 = M @ np.array([x0, y0, 1.0])
@@ -344,10 +505,9 @@ def render_image(name, img, paper, cov, origin, cov_heads=None):
         p1 = M @ np.array([k[2], k[3], 1.0])
         keep.append([p0[0], p0[1], p1[0], p1[1]])
     vkeep = paper.get('view_keep', {}).get(name, [])
-    clean = erase(img, column_rects(vp, 0, w, h, pad=2), keep + vkeep, thresh=paper.get('view_thresh', 0.1), kernel=21, rule_len=0, paper='median', grow=2)
-    for k in keep + vkeep:
-        x0, y0 = max(0, int(k[0])), max(0, int(k[1]))
-        part[y0:int(k[3]), x0:int(k[2])] = 0
+    force = force_mask(img, paper, lambda x, y: tuple(M @ np.array([x, y, 1.0])))
+    clean = erase(img, column_rects(vp, 0, w, h, pad=2), keep + vkeep, thresh=paper.get('view_thresh', 0.1), kernel=21,
+                  rule_len=0, paper='median', grow=2, force=force)
     return lay_ink(clean, part, ink, paper.get('view_blur', 0.25), paper.get('strength', 0.95), paper.get('view_gamma', 0.7))
 
 
@@ -362,12 +522,16 @@ def build(z, targets):
             continue
         cov, origin = page_canvas(paper, texts)
         cov_heads, _ = page_canvas(paper, {k: v for k, v in texts.items()
-                                           if next(i for i in paper['items'] if i['id'] == k)['kind'] not in ('body', 'line')})
+                                           if next(i for i in paper['items'] if i['id'] == k)['kind'] not in ('body', 'line', 'label')})
+        cov_labels = None
+        if paper.get('map_shift'):
+            cov_labels, _ = page_canvas(paper, {k: v for k, v in texts.items()
+                                                if next(i for i in paper['items'] if i['id'] == k)['kind'] == 'label'})
         for name in sorted(list(paper['slices']) + list(paper.get('views', {}))):
             entry = f'EN/{name}.BG'
             data = z.read(entry)
             img = cv2.imdecode(np.frombuffer(data[16:], np.uint8), cv2.IMREAD_COLOR)
-            res = render_image(name, img, paper, cov, origin, cov_heads)
+            res = render_image(name, img, paper, cov, origin, cov_heads, cov_labels)
             ok, enc = cv2.imencode('.jpg', res, [cv2.IMWRITE_JPEG_QUALITY, 92])
             if not ok:
                 raise ValueError('JPEG encoding failed')

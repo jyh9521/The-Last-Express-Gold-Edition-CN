@@ -58,7 +58,8 @@ SBE 的时间是所属声音已播放的音频块数。SND 声音的头部记录
 
 - 用途：报纸各版的几何和版式，不含原文。由本项目生成，可信度：已核实（坐标由图中栏线拼接求出，远景残差 1～3 像素）。
 - `papers.<版>`：`extent` 是整版画布范围；`rules` 是栏间竖线的 x；`hrules` 是要在远景里重画的横线 `[x0, y0, x1, y1]`；`slices` 是特写图名到其左上角在整版上的坐标 `[x, y]`；`views` 是远景图名到 2×3 仿射矩阵（整版坐标到图像坐标）；`body` 是正文字号和行距范围。
-- `items`：版面上的每篇文字一项，`id` 为 `c<栏>-<序号>`，`kind` 为 `title`、`head`、`sub`、`small`、`body`、`line`，`rect` 是它在整版上的范围，`n` 和 `line_h` 是英文行数和行高；可选 `size`、`sizes`、`weight`、`align`、`indent`、`dy` 微调。译文条目 ID 为 `bg:news-<版>:<id>`。
+- `keep` 是不擦的区域（地图），`map_shift` 给个别特写里地图的偏移。
+- `items`：版面上的每篇文字一项，`id` 为 `c<栏>-<序号>`（地图地名为 `m-<序号>`），`kind` 为 `title`、`head`、`sub`、`small`、`body`、`line`、`label`（地名：`line` 基线、`h` 英文字高、`size` 中文字号，可选 `spread` 分散排、`vertical` 直排、`serif` 用宋体），`rect` 是它在整版上的范围，`n` 和 `line_h` 是英文行数和行高；可选 `size`、`sizes`、`weight`、`align`、`indent`、`dy` 微调。译文条目 ID 为 `bg:news-<版>:<id>`。
 - 实现：[tools/tlecn/newspaper.py](../tools/tlecn/newspaper.py)。
 
 ## 在原文件上改写 zip 的结尾
