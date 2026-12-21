@@ -1,0 +1,86 @@
+# 《最后的快车：黄金版》简体中文汉化
+
+这是 Steam 版 *The Last Express Gold Edition*（Windows）的简体中文汉化工程。仓库里只有工具、翻译数据和文档，不含任何游戏文件；补丁要用你自己的正版游戏在本地生成。
+
+**当前状态：测试版（未经实机验收）。** 文本、字体和图片都能离线生成并通过数据校验，但还没有在游戏里逐项看过显示效果。已知限制见下文“覆盖范围”。
+
+## 快速开始
+
+需要：
+
+- Steam 版 The Last Express Gold Edition（app 252710，build 911634），未改动过的原始文件
+- Python 3.10 或更新版本
+- 能访问 GitHub（第一次构建时下载 Noto 字体）
+
+在仓库根目录执行：
+
+```powershell
+python -m pip install -r requirements.txt
+python tools/fetch_fonts.py
+python tools/extract.py --game "C:\Program Files (x86)\Steam\steamapps\common\LastExpress"
+python tools/build.py --game "C:\Program Files (x86)\Steam\steamapps\common\LastExpress"
+```
+
+`extract.py` 从游戏里提取原文并与仓库里的译文合并，`build.py` 生成补丁。两者都会先核对输入文件的 SHA-256，和 [输入清单](manifests/steam-windows-input.json) 不一致就不会写出任何东西。成功后补丁文件在 `build/payload/`，清单在 `build/payload-manifest.json`。
+
+安装前先关闭游戏，然后执行：
+
+```powershell
+python tools/install.py install --game "C:\Program Files (x86)\Steam\steamapps\common\LastExpress"
+```
+
+安装程序只接受“原版文件”或“本补丁已安装”这两种状态，遇到其他改动会整体放弃，不写任何文件。被替换的原文件备份在游戏目录的 `_tle_zh_cn_backup/`。游戏目录在 Program Files 下，如果提示没有写入权限，请用管理员身份打开终端。
+
+卸载：
+
+```powershell
+python tools/install.py uninstall --game "C:\Program Files (x86)\Steam\steamapps\common\LastExpress"
+```
+
+也可以在 Steam 里“验证游戏文件完整性”恢复原版，然后手动删除 `_tle_zh_cn_backup/`。
+
+游戏里请保持“游戏语音语言”为英语。补丁替换的是英文资源，其他语音语言仍显示原文。
+
+## 覆盖范围
+
+| 内容 | 状态 |
+|---|---|
+| 菜单、设置、弹窗、成就名（`tle_strings_en.xml`） | 已翻译 108 条 |
+| 章节标题与简介 | 已翻译 18 条 |
+| 提示气泡 | 已翻译 150 组 |
+| 教程提示 | 已翻译 44 组 |
+| 人物传记 | 已翻译 20 人 |
+| 制作人员 | 职务已翻译，人名和公司名保留原文 |
+| 外语对白的英文字幕（`SBE.zip` 中的 `EN/`） | 进行中 |
+| 标题与按钮图片 | 已重绘 9 张 |
+| 字体 | 7 套 BMFont 补入中文字形，`res/Ringbearer.ttf` 换为中文子集字体 |
+
+还没做的部分：
+
+- 游戏中的英语语音没有字幕。原版只给俄语、德语、塞尔维亚语等外语对白配了英文字幕，英语对白本身没有字幕文件，要汉化这部分需要先听写全部英语台词。
+- 游戏画面里的文字（报纸、信件、列车地图等）还没有处理。
+- 所有译文目前都是初稿（`draft`），尚未经过校对和实机核对。
+
+## 参与翻译
+
+译文在 `locales/zh-CN/translations/*.json`。仓库不含游戏原文，先运行 `python tools/extract.py --game <游戏目录>` 生成带原文的对照目录 `build/catalog/`，字段含义见 [数据格式说明](docs/DATA_FORMAT.md)。改完后运行：
+
+```powershell
+python tools/check.py
+```
+
+它会检查数据格式、中文句末标点规则（见 [中文风格](locales/zh-CN/STYLE.md)）、两行文本的行数和行宽。游戏版本更新后，用 `python tools/extract.py` 重新提取原文，已有译文按 ID 保留，原文变动的条目会标记为待复核。
+
+## 技术文档
+
+- [技术记录](docs/TECHNICAL.md)：引擎、资源、换行和字体方案
+- [文件格式](docs/FILE_FORMATS.md)：SBE 字幕、BMFont、XML 文本表
+- [术语表](locales/zh-CN/GLOSSARY.md)
+- [验收记录](docs/ACCEPTANCE.md)
+
+## 许可
+
+- 工具代码和文档：[MIT](LICENSE)
+- 原创译文：[CC BY-SA 4.0](LICENSE-translations.md)
+- 构建时下载的 Noto Sans SC、Noto Serif SC 使用 SIL Open Font License 1.1，生成的字体文件同样受该许可约束
+- 游戏原文、图片和其他资源的权利属于原权利人，不在上述许可范围内

@@ -1,0 +1,242 @@
+{
+ "id": "steam-252710-build-911634",
+ "game": "The Last Express Gold Edition",
+ "platform": "Windows, Steam app 252710, build 911634",
+ "note": "Recorded from a clean Steam installation; other builds are unsupported until added.",
+ "files": [
+  {
+   "path": "BMFonts/CentGothicBMFont21.fnt",
+   "size": 16836,
+   "sha256": "08eed25e6c9e3e85735224f94d3eaf2a7cadc2a4bc0d5ac809cd68ca7698c711",
+   "role": "bitmap font"
+  },
+  {
+   "path": "BMFonts/CentGothicBMFont21.png",
+   "size": 94580,
+   "sha256": "1f207885d4f8e27587ed45014d9a9143463c0d9bdfbe07e42623295ad7435479",
+   "role": "bitmap font atlas"
+  },
+  {
+   "path": "BMFonts/CentGothicBMFont27.fnt",
+   "size": 16931,
+   "sha256": "9d0286a4b097cb2fb223995f4cd49567422611c2dcc2fe99df5c2fe1d9e87d7a",
+   "role": "bitmap font"
+  },
+  {
+   "path": "BMFonts/CentGothicBMFont27.png",
+   "size": 102037,
+   "sha256": "0f246d4163e966dfe89050df3087c5252f35f77a4ed70a612daa51037ffc1cb6",
+   "role": "bitmap font atlas"
+  },
+  {
+   "path": "BMFonts/RingbearerBMFont21.fnt",
+   "size": 163907,
+   "sha256": "6f4a43ef80533e1385b6ba7d94ca11a5c73575aa970c0b13137341e7bf79e322",
+   "role": "bitmap font"
+  },
+  {
+   "path": "BMFonts/RingbearerBMFont21.png",
+   "size": 88847,
+   "sha256": "4ab2acd7a7948480eef1aad9774053ea66d29a7dc702260d51fa6b4c04415dc5",
+   "role": "bitmap font atlas"
+  },
+  {
+   "path": "BMFonts/RingbearerBMFont27.fnt",
+   "size": 180578,
+   "sha256": "65a91b22a6bf4c14261be1c74b4f1d2630bf5757fdc50bda1c7b8632b049a99c",
+   "role": "bitmap font"
+  },
+  {
+   "path": "BMFonts/RingbearerBMFont27.png",
+   "size": 99954,
+   "sha256": "40aa670b8b034bd0317326b88fa44f23734922277b55b49aaf70cf96d5548c12",
+   "role": "bitmap font atlas"
+  },
+  {
+   "path": "BMFonts/RingbearerBMFont29.fnt",
+   "size": 191703,
+   "sha256": "dfde295701521064d0c77916233d2e1df45f204872b0c666a6ddb86fc268affe",
+   "role": "bitmap font"
+  },
+  {
+   "path": "BMFonts/RingbearerBMFont29.png",
+   "size": 108804,
+   "sha256": "a20b9c58f1e214c8b7115f0c0352907a8d2e60c7ac55bfa20b816ce4c0cb95f2",
+   "role": "bitmap font atlas"
+  },
+  {
+   "path": "BMFonts/RingbearerBMFont33.fnt",
+   "size": 196704,
+   "sha256": "662ed5c7b2b473c20c7dbfdd5d9ce5ffa1c20cff0b3abc06a062fa41c490b7fe",
+   "role": "bitmap font"
+  },
+  {
+   "path": "BMFonts/RingbearerBMFont33.png",
+   "size": 130336,
+   "sha256": "6ab677dc7583ec49513dac0455c1d5d92e751d850e71094c792fcf1aab0b10c3",
+   "role": "bitmap font atlas"
+  },
+  {
+   "path": "BMFonts/RingbearerBMFont38.fnt",
+   "size": 198261,
+   "sha256": "4473a55a043df83c75976a26a6bd278a6c2068658ad325c85c145d5cf25c92ee",
+   "role": "bitmap font"
+  },
+  {
+   "path": "BMFonts/RingbearerBMFont38.png",
+   "size": 156199,
+   "sha256": "b04278ed6d1622efe23f65015e1831b38398a88332b5f71092dea15d3200e937",
+   "role": "bitmap font atlas"
+  },
+  {
+   "path": "Localization/tle_strings_en.xml",
+   "size": 7282,
+   "sha256": "b141cf8bfdade4ccd896981a6da68bf1307aa07eab0fe228d5311d7fcefa1d47",
+   "role": "UI string table"
+  },
+  {
+   "path": "TheLastExpressSteam.exe",
+   "size": 2060288,
+   "sha256": "4585846fcbdbc9362f3617b5dc71718d998ffe24635780fc127c9c1d9e8081ac",
+   "role": "executable (identity only, not patched)"
+  },
+  {
+   "path": "libcocos2d.dll",
+   "size": 1529856,
+   "sha256": "fd09b17d5c426074d75e6d79ac057d3a311ab308ee130915e3a4a6639ccbac9f",
+   "role": "engine library (identity only, not patched)"
+  },
+  {
+   "path": "res/Ringbearer.ttf",
+   "size": 107280,
+   "sha256": "c280207c4855c19aacbff604539e730cc827883f0134bcf1d88deb8fdd6f6480",
+   "role": "TTF label font"
+  },
+  {
+   "path": "res/menus/bio/bio_en.xml",
+   "size": 7141,
+   "sha256": "e7aa00f16ff80d7ba4642785f55cd96caed0eacc8e9ee4cf8c7a9712729d67a4",
+   "role": "mirror of biographies"
+  },
+  {
+   "path": "res/menus/chapter/chapters_en.xml",
+   "size": 1839,
+   "sha256": "eee0874098a850d0d137f2df6d428dbaa9505e7682d72456456fe621ed738735",
+   "role": "mirror of chapters"
+  },
+  {
+   "path": "res/menus/credits/credits-iPad.html",
+   "size": 15540,
+   "sha256": "e9f19ef59ef4dea0daaedc95b5a41926f1c14aaaabceeb6f11758e987dd0105d",
+   "role": "tablet credits variant"
+  },
+  {
+   "path": "res/menus/credits/credits.html",
+   "size": 15497,
+   "sha256": "f15157ff27e41bce478c8e41309ddffb96a99f1168ac0b73ff5b2960c34acacd",
+   "role": "mobile credits variant"
+  },
+  {
+   "path": "res/menus/help/hints_en.xml",
+   "size": 17193,
+   "sha256": "f37a50e5c69587362ce7afe54308dc72540b10d30385b5a8cc25d6c1c316d740",
+   "role": "mirror of hints"
+  },
+  {
+   "path": "res/menus/help/tutorial_en.xml",
+   "size": 7384,
+   "sha256": "0b94ba0ab8b3ec9c70ed3d3a598ad0640680326be7c10786ffea3531fa7c00ee",
+   "role": "mobile tutorial variant"
+  },
+  {
+   "path": "res/menus/ingame/continue.png",
+   "size": 14406,
+   "sha256": "9132d5f039433f5406fed5a49aaa22c2a76098894629554f3ae8f14c96a5296d",
+   "role": "button image"
+  },
+  {
+   "path": "res/menus/ingame/continue_off.png",
+   "size": 11487,
+   "sha256": "2494fe903026b0104125d24c9f5d7aae54c9fad786d784a370927b7884def3b1",
+   "role": "button image"
+  },
+  {
+   "path": "res/menus/ingame/quit.png",
+   "size": 13652,
+   "sha256": "979854cde07fe3b7654bfee56eb4ea4efa7cffc857e7f7fa3eb8b5ec7ea1ed67",
+   "role": "button image"
+  },
+  {
+   "path": "res/menus/ingame/quit_off.png",
+   "size": 9596,
+   "sha256": "72d9e0d3bd381a10ab6c707a6700a88c49e0f7222b17c96da19375f711e661ef",
+   "role": "button image"
+  },
+  {
+   "path": "res/menus/ingame/replay.png",
+   "size": 14127,
+   "sha256": "4c54aa7ce4dcfca61b0263fe1c337304433ba81e3f9d38fde3a686776292e0d1",
+   "role": "button image"
+  },
+  {
+   "path": "res/menus/ingame/replay_off.png",
+   "size": 11051,
+   "sha256": "5e9e251f5276716e5d9f27e18ddb1e0188e0eb8a212fe5a19f083bd39218b437",
+   "role": "button image"
+  },
+  {
+   "path": "res/menus/ingame/title_bonus.png",
+   "size": 17211,
+   "sha256": "7ae9b5b8bafb725f73fbec55a7132346fb859b09e567cb60d121f646e082fc82",
+   "role": "title image"
+  },
+  {
+   "path": "res/menus/main/title_select.png",
+   "size": 39813,
+   "sha256": "510312913bc73449c025a41421d8e13a3d28bc45c3c1ce3d1fa35229f11000e4",
+   "role": "title image"
+  },
+  {
+   "path": "res/menus/settings/title_options.png",
+   "size": 20463,
+   "sha256": "bf82f653ead6a204dfae317bd1b7965001162c486f5d856ed9473f7c0c7da532",
+   "role": "title image"
+  },
+  {
+   "path": "res/xml/bio_en.xml",
+   "size": 7141,
+   "sha256": "e7aa00f16ff80d7ba4642785f55cd96caed0eacc8e9ee4cf8c7a9712729d67a4",
+   "role": "biographies"
+  },
+  {
+   "path": "res/xml/chapters_en.xml",
+   "size": 1839,
+   "sha256": "eee0874098a850d0d137f2df6d428dbaa9505e7682d72456456fe621ed738735",
+   "role": "chapter screens"
+  },
+  {
+   "path": "res/xml/credits.html",
+   "size": 13848,
+   "sha256": "aeed0232be3eebfc9dcedd311eb7b263923dfb83ce00e9296c5173afe64e61bc",
+   "role": "credits"
+  },
+  {
+   "path": "res/xml/hints_en.xml",
+   "size": 17193,
+   "sha256": "f37a50e5c69587362ce7afe54308dc72540b10d30385b5a8cc25d6c1c316d740",
+   "role": "hints"
+  },
+  {
+   "path": "res/xml/tutorial_en.xml",
+   "size": 7427,
+   "sha256": "3e1c2fb599edb4414f8bf6612017643fd84733773feea0318cbf7c82ca13d697",
+   "role": "tutorial popups"
+  },
+  {
+   "path": "roms/SBE.zip",
+   "size": 1380014,
+   "sha256": "df56dc80233fc3f18125e5c70c5bdf27ed0e103352834933bad1e7b70e276fa7",
+   "role": "subtitle archive"
+  }
+ ]
+}

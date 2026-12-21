@@ -1,0 +1,115 @@
+{
+ "schema": "tle-zh-translations-1",
+ "locale": "zh-CN",
+ "source_revision": "steam-252710-build-911634",
+ "entries": [
+  {
+   "id": "image:res/menus/main/title_select.png",
+   "resource": "res/menus/main/title_select.png",
+   "context": "image lettering; save-slot screen title",
+   "text_role": "other",
+   "source_sha256": "df0b61b6b3b7ba482f1728dd11183bb79fe514960e0d7afb49289ee3f78b14b2",
+   "target": "选择存档",
+   "disposition": "translated",
+   "review": "draft",
+   "review_source_sha256": null,
+   "reason": ""
+  },
+  {
+   "id": "image:res/menus/settings/title_options.png",
+   "resource": "res/menus/settings/title_options.png",
+   "context": "image lettering; settings screen title",
+   "text_role": "other",
+   "source_sha256": "74a883a037bc227f91891ab654a753d3a99f31ab06ae5b5d2b6e594a692b41f8",
+   "target": "设置",
+   "disposition": "translated",
+   "review": "draft",
+   "review_source_sha256": null,
+   "reason": ""
+  },
+  {
+   "id": "image:res/menus/ingame/title_bonus.png",
+   "resource": "res/menus/ingame/title_bonus.png",
+   "context": "image lettering; bonus screen title",
+   "text_role": "other",
+   "source_sha256": "d587622d277c4be4a2ed692b5a52d550abf0d9e19adb40469bb837462084dcdd",
+   "target": "额外内容",
+   "disposition": "translated",
+   "review": "draft",
+   "review_source_sha256": null,
+   "reason": ""
+  },
+  {
+   "id": "image:res/menus/ingame/continue.png",
+   "resource": "res/menus/ingame/continue.png",
+   "context": "image lettering; in-game menu button, enabled",
+   "text_role": "other",
+   "source_sha256": "31fbef162594de01bab0cd525c51f74de7bcb15063029fa1a54b2cf5944c80d8",
+   "target": "继续",
+   "disposition": "translated",
+   "review": "draft",
+   "review_source_sha256": null,
+   "reason": ""
+  },
+  {
+   "id": "image:res/menus/ingame/continue_off.png",
+   "resource": "res/menus/ingame/continue_off.png",
+   "context": "image lettering; in-game menu button, disabled",
+   "text_role": "other",
+   "source_sha256": "31fbef162594de01bab0cd525c51f74de7bcb15063029fa1a54b2cf5944c80d8",
+   "target": "继续",
+   "disposition": "translated",
+   "review": "draft",
+   "review_source_sha256": null,
+   "reason": ""
+  },
+  {
+   "id": "image:res/menus/ingame/quit.png",
+   "resource": "res/menus/ingame/quit.png",
+   "context": "image lettering; in-game menu button (returns to main menu), enabled",
+   "text_role": "other",
+   "source_sha256": "99af6606ff9d6cd5154d4d4e9c21e325086d3e904677cdb41d363c8a3480f862",
+   "target": "菜单",
+   "disposition": "translated",
+   "review": "draft",
+   "review_source_sha256": null,
+   "reason": ""
+  },
+  {
+   "id": "image:res/menus/ingame/quit_off.png",
+   "resource": "res/menus/ingame/quit_off.png",
+   "context": "image lettering; in-game menu button, disabled",
+   "text_role": "other",
+   "source_sha256": "99af6606ff9d6cd5154d4d4e9c21e325086d3e904677cdb41d363c8a3480f862",
+   "target": "菜单",
+   "disposition": "translated",
+   "review": "draft",
+   "review_source_sha256": null,
+   "reason": ""
+  },
+  {
+   "id": "image:res/menus/ingame/replay.png",
+   "resource": "res/menus/ingame/replay.png",
+   "context": "image lettering; in-game menu button, enabled",
+   "text_role": "other",
+   "source_sha256": "c8dae6371b33b8d67fdbd138fd28e89eefbd7af6b764f282b0872812b06a150c",
+   "target": "重玩",
+   "disposition": "translated",
+   "review": "draft",
+   "review_source_sha256": null,
+   "reason": ""
+  },
+  {
+   "id": "image:res/menus/ingame/replay_off.png",
+   "resource": "res/menus/ingame/replay_off.png",
+   "context": "image lettering; in-game menu button, disabled",
+   "text_role": "other",
+   "source_sha256": "c8dae6371b33b8d67fdbd138fd28e89eefbd7af6b764f282b0872812b06a150c",
+   "target": "重玩",
+   "disposition": "translated",
+   "review": "draft",
+   "review_source_sha256": null,
+   "reason": ""
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+build/
+vendor/
+config.local.json
+__pycache__/
+*.pyc

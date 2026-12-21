@@ -1,0 +1,61 @@
+# 技术记录
+
+## 分析对象
+
+- 游戏：The Last Express Gold Edition，Steam app 252710，build 911634，Windows
+- 引擎：cocos2d-x 2.1.5（`libcocos2d.dll` 内的版本字符串），主程序 `TheLastExpressSteam.exe`
+- 输入清单：[manifests/steam-windows-input.json](../manifests/steam-windows-input.json)，记录了构建读取的每个文件的大小和 SHA-256
+
+主程序和引擎 DLL 只做身份核对，本补丁不修改任何可执行文件。
+
+## 资源清单
+
+| 资源 | 内容 | 格式 | 处理方式 |
+|---|---|---|---|
+| `Localization/tle_strings_en.xml` | 菜单、弹窗、车厢名、成就名 | UTF-8 XML 字符串表 | 按 `name` 替换文本 |
+| `res/xml/chapters_en.xml` | 章节标题与简介 | UTF-8 XML 记录 | 按 `<num>` 加标签替换 |
+| `res/xml/hints_en.xml` | 提示气泡，每步两行 | 同上 | 两行合成一条翻译，构建时拆回 |
+| `res/xml/tutorial_en.xml` | 教程提示，两行 | 同上 | 同上 |
+| `res/xml/bio_en.xml` | 人物传记 | 同上 | 按 `<num>` 加标签替换 |
+| `res/xml/credits.html` | 制作人员 | 简单 HTML，`<p class/id>` | 按段落顺序替换 |
+| `res/menus/**/` 下的同名文件 | 移动版副本 | 同上 | 用同一份译文一并替换 |
+| `roms/SBE.zip` 的 `EN/*.SBE` | 外语对白的英文字幕，225 个文件、1036 条 | 见 [文件格式](FILE_FORMATS.md) | 解析后重建，再打回 zip |
+| `BMFonts/*.fnt` + `.png` | 界面与字幕用位图字体，原本 190 个字符 | AngelCode BMFont 文本格式 | 保留原字形，补入中文字形 |
+| `res/Ringbearer.ttf` | `CCLabelTTF` 使用的字体 | TrueType | 换为中文子集字体 |
+| 标题、按钮 PNG | 图片文字 | PNG | 重新绘制 |
+
+尚未处理：`roms/BG.zip`、`SEQ.zip`、`NIS.zip`、`TGA.zip` 里的画面文字（报纸、信件、地图等），`res/menus/ingame/map-*.jpg` 列车地图，以及英语对白（原版没有字幕文件）。
+
+## 语言选择
+
+字符串表文件名由主程序拼接（`Localization/` + `tle_strings_` + 语言代码 + `.xml`），其他 XML 由 `res/xml/` + 前缀 + 语言代码拼接。没有中文语言代码可选，所以补丁直接替换英文资源。字幕按语音语言目录读取，英语语音对应 `EN/`。
+
+## 换行
+
+`CCLabelBMFont` 设了宽度时只在空白处换行（`setLineBreakWithoutSpace` 默认关闭），中文没有空格就不会换行。
+
+处理方式：构建时在可断行的中文字符之间插入 U+200A（HAIR SPACE），并在所有字体里给 U+200A 一个零宽字形。
+
+- 已核实：`libcocos2d.dll` 文件偏移 0x6B2BA 附近的 `isspace_unicode` 实现比较了 0x2000 与 0x200A 的范围（`b9 00 20 00 00 ... 72 ..`、`b9 0a 20 00 00 ... 76 ..`），所以 U+200A 在引擎里算空白。
+- 高可信推断：`updateLabel` 遍历子精灵时假定每个字符都有精灵，所以 U+200A 必须在字体里有字形，否则字符和精灵会错位。字体生成器总会加入这个字形。
+- 避头尾：不在 `，。、；：？！）」』》…—` 等标点之前、`（「『《“‘` 之后插入断点，连续的 `……`、`——` 不拆开。
+- 字幕的上下两行由 SBE 文件本身决定，不插断点。
+
+## 字体
+
+- 原 BMFont 只有 190 个拉丁字符，单页图集。cocos2d-x 2.1.5 的 `CCBMFontConfiguration` 只读第 0 页，所以生成的字体仍是单页，宽 2048，高度按需取 2 的幂，上限 4096。
+- 原字符的字形和度量原样保留；只有 `·` 改用中文字体，让姓名间隔号居中。
+- 新字形：CentGothic 系列用 Noto Sans SC（字重 500），Ringbearer 系列用 Noto Serif SC（字重 600）。颜色取原图集中最常见的不透明颜色（CentGothic21 为金色 254,203,50），外加一圈约 1 像素的半透明深色描边，模仿原图集的效果。
+- `res/Ringbearer.ttf`：Windows 版 cocos2d-x 用文件名去掉扩展名作为 GDI 字体名，所以把 Noto Serif SC 实例化为字重 600、按用到的字符做子集，再把字体族名改为 `Ringbearer`。哪些界面用了这个 TTF 尚未确认。
+- 字符集：所有译文用到的字符，加上 ASCII 和常用中文标点。新增译文后要重新构建字体。
+
+## 图片
+
+- 标题（选择存档、设置、额外内容）：透明底，橙到奶白的竖向渐变字，深色外发光。
+- 按钮（继续、菜单、重玩及其禁用态）：先检测按钮内部比背景亮的英文字母像素，扩大几像素后用邻域平均法补背景，再按原字母颜色画中文。
+
+## 未解决的问题
+
+- 字幕的显示宽度上限按每行 24 个全角字估算，没有实测。
+- 积分页（`credits.html`）、传记、章节简介在游戏里由哪种标签渲染、宽度多少，尚未实测；换行是否按预期生效要在游戏里确认。
+- 成就弹窗的引号：主程序在成就名前拼接一个英文双引号，译文 `"已解锁` 负责补上后引号。

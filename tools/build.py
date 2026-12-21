@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Build the Chinese payload into build/payload/ (mirrors the game directory layout).
+
+Only files listed in the input manifest are read, and they must match their hashes.
+The result is described by build/payload-manifest.json, which install.py consumes.
+"""
+
+import argparse
+import io
+import json
+import shutil
+import sys
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from tlecn import common, formats, resources as R, text as T  # noqa: E402
+from tlecn import bmfont, fonts_config, images  # noqa: E402
+
+PAYLOAD = common.BUILD_DIR / 'payload'
+SUBTITLE_MAX_WIDTH = 24  # full-width cells per subtitle line
+
+
+def read_text(path):
+    return path.read_bytes().decode('utf-8')
+
+
+def write(rel, data):
+    out = PAYLOAD / rel
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(data if isinstance(data, bytes) else data.encode('utf-8'))
+
+
+def split_lines(target, count):
+    parts = target.split('\n')
+    if len(parts) > count:
+        raise ValueError(f'too many lines ({len(parts)} > {count}): {target!r}')
+    return parts + [''] * (count - len(parts))
+
+
+def xml_mapping(name):
+    """Catalog targets -> leaf-ID mapping, expanding grouped line pairs."""
+    tmap = common.targets(name)
+    prefix = name + ':'
+    groups = R.LINE_GROUPS.get(name, {})
+    out = {}
+    for id_, target in tmap.items():
+        key = id_[len(prefix):]
+        num, _, unit = key.partition(':')
+        if unit in groups:
+            tags = groups[unit]
+            for tag, line in zip(tags, split_lines(target, len(tags))):
+                out[f'{num}:{tag}'] = line if line.strip() else ' '
+        else:
+            out[key] = target
+    return out
+
+
+def build_xml(gdir, used_text):
+    report = {}
+    for name, (rel, kind, mirrors) in R.XML_RESOURCES.items():
+        mapping = xml_mapping(name)
+        for path in [rel] + mirrors:
+            src = read_text(gdir / path)
+            out, used = formats.xml_replace(src, kind, mapping, T.insert_breaks)
+            write(path, out)
+            report[path] = len(used)
+        used_text.extend(mapping.values())
+    return report
+
+
+def build_credits(gdir, used_text):
+    mapping = {k.split(':', 1)[1]: v for k, v in common.targets('credits').items()}
+    by_source = {}
+    cat = common.read_catalog('credits')
+    for e in cat['strings']:
+        if e['id'].split(':', 1)[1] in mapping:
+            by_source.setdefault(e['source'], mapping[e['id'].split(':', 1)[1]])
+    report = {}
+    out, used = formats.credits_replace(read_text(gdir / R.CREDITS_FILE), mapping, T.insert_breaks)
+    write(R.CREDITS_FILE, out)
+    report[R.CREDITS_FILE] = len(used)
+    for path in R.CREDITS_MIRRORS:
+        # Mirrors are matched by identical source text, since their paragraph order differs.
+        text = read_text(gdir / path)
+        mm = {k: by_source[s] for k, _c, _a, _b, s in formats.credits_entries(text) if s in by_source}
+        out, used = formats.credits_replace(text, mm, T.insert_breaks)
+        write(path, out)
+        report[path] = len(used)
+    used_text.extend(mapping.values())
+    return report
+
+
+def build_sbe(gdir, used_text):
+    tmap = common.targets('subtitles')
+    src_zip = gdir / R.SBE_ZIP
+    buf = io.BytesIO()
+    changed = 0
+    with zipfile.ZipFile(src_zip) as zin, zipfile.ZipFile(buf, 'w') as zout:
+        for info in zin.infolist():
+            data = zin.read(info)
+            name = info.filename
+            if name.upper().startswith(R.SBE_LANG + '/') and name.upper().endswith('.SBE'):
+                base = name.split('/', 1)[1].rsplit('.', 1)[0]
+                cues, _ = formats.sbe_parse(data)
+                touched = False
+                for i, cue in enumerate(cues):
+                    target = tmap.get(f'sbe:{base}:{i + 1:02d}')
+                    if target is None:
+                        continue
+                    top, bottom = split_lines(target, 2)
+                    for line in (top, bottom):
+                        if T.display_width(line) > SUBTITLE_MAX_WIDTH:
+                            raise ValueError(f'subtitle line too wide in {base} cue {i + 1}: {line!r}')
+                    cue[2], cue[3] = top, bottom
+                    used_text.append(top + bottom)
+                    touched = True
+                if touched:
+                    data = formats.sbe_build(cues)
+                    changed += 1
+            zi = zipfile.ZipInfo(info.filename, date_time=info.date_time)
+            zi.compress_type = info.compress_type
+            zi.external_attr = info.external_attr
+            zi.create_system = info.create_system
+            zout.writestr(zi, data)
+    write(R.SBE_ZIP, buf.getvalue())
+    return {R.SBE_ZIP: changed}
+
+
+def build_fonts(gdir, used_text):
+    chars = set(''.join(used_text)) | set(fonts_config.BASE_CHARS)
+    chars = {c for c in chars if ord(c) >= 32 and c not in '\n\r\t'}
+    report = {}
+    for fnt_rel, spec in fonts_config.BMFONTS.items():
+        png_rel = fnt_rel[:-4] + '.png'
+        fnt_text = read_text(gdir / fnt_rel)
+        from PIL import Image
+        atlas = Image.open(gdir / png_rel)
+        ttf = common.VENDOR_DIR / 'fonts' / spec['ttf']
+        text, img, missing = bmfont.build_font(fnt_text, atlas, ttf, spec['wght'], spec['size'],
+                                               chars, Path(png_rel).name)
+        if missing:
+            raise ValueError(f'{fnt_rel}: characters missing from {spec["ttf"]}: {"".join(missing)}')
+        write(fnt_rel, text)
+        out = io.BytesIO()
+        img.save(out, 'PNG', optimize=True)
+        write(png_rel, out.getvalue())
+        report[fnt_rel] = f'{text.count(chr(10) + "char ")} glyphs, atlas {img.size[0]}x{img.size[1]}'
+    ttf_rel, data = fonts_config.build_ttf(chars)
+    write(ttf_rel, data)
+    report[ttf_rel] = f'{len(data)} bytes'
+    return report
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--game')
+    ap.add_argument('--skip-fonts', action='store_true', help='text only (fast check)')
+    args = ap.parse_args(argv)
+    gdir = common.game_dir(args.game)
+    problems = common.verify_inputs(gdir)
+    if problems:
+        print('\n'.join(problems))
+        print('FAIL: input files do not match the supported manifest; nothing written')
+        return 1
+    fonts_config.check_vendor()
+    if PAYLOAD.exists():
+        shutil.rmtree(PAYLOAD)
+    PAYLOAD.mkdir(parents=True)
+    used = []
+    report = {}
+    report.update(build_xml(gdir, used))
+    report.update(build_credits(gdir, used))
+    report.update(build_sbe(gdir, used))
+    report.update(images.build_images(gdir, PAYLOAD, used))
+    if not args.skip_fonts:
+        report.update(build_fonts(gdir, used))
+    manifest = common.load_manifest()
+    originals = {e['path']: e for e in manifest['files']}
+    files = []
+    for p in sorted(PAYLOAD.rglob('*')):
+        if p.is_file():
+            rel = p.relative_to(PAYLOAD).as_posix()
+            orig = originals.get(rel)
+            files.append({'path': rel, 'sha256': common.sha256_file(p), 'size': p.stat().st_size,
+                          'operation': 'replace' if orig else 'add',
+                          'original_sha256': orig['sha256'] if orig else None})
+    out = {'input_manifest': manifest['id'], 'locale': common.LOCALE, 'files': files}
+    (common.BUILD_DIR / 'payload-manifest.json').write_text(json.dumps(out, indent=1) + '\n', encoding='utf-8')
+    for k, v in report.items():
+        print(f'{k}: {v}')
+    print(f'PASS: {len(files)} payload files in {PAYLOAD.relative_to(common.ROOT)}')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
