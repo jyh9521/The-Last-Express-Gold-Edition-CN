@@ -390,7 +390,12 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
             out = out * (1 - cov[..., None]) + colour[None, None, :] * cov[..., None]
             continue
         if blk.get('warp'):
-            cov = warped_text(layout, blk, text, fonts_dir, (h, w), seed)
+            cov = warped_text(layout, blk, text, fonts_dir, (h, w), seed, img=img)
+            if blk['warp'].get('fit') and style.get('sharpen'):
+                # resampled onto the bent page, the type comes out softer than the
+                # sharpened original; give it the same treatment as flat text
+                cov = np.clip(cov + style['sharpen'] * (cov - cv2.GaussianBlur(cov, (0, 0), 1.0)), 0, 1)
+                cov = cov ** style.get('gamma', 1.0)
             out = out * (1 - cov[..., None]) + colour[None, None, :] * cov[..., None]
             continue
         x0, y0, x1, y1 = blk['rect']
@@ -647,7 +652,181 @@ WARP_SCALE = 2
 WARP_KEYS = ('size', 'indent', 'para_indent', 'top', 'bottom', 'dy', 'wrap_w')  # lengths scaled with the sheet
 
 
-def warped_text(layout, blk, text, fonts_dir, shape, seed, strips=32):
+def _bilinear_base(warp, W, H, pad, padx):
+    """Flat (u, v) -> image (x, y) between the `top` and `bottom` polylines, carried on
+    `pad` rows beyond each and `padx` columns beyond each end."""
+    _cv2, np = _np()
+    top = np.array(warp['top'], float)
+    bot = np.array(warp['bottom'], float)
+    s = (np.arange(W + 2 * padx) - padx) / max(W - 1, 1)
+
+    def along(poly):
+        # position along the polyline, straight on past its ends
+        seg = np.hypot(*np.diff(poly, axis=0).T)
+        d = np.concatenate([[0], np.cumsum(seg)]) / seg.sum()
+        x = np.interp(s, d, poly[:, 0])
+        y = np.interp(s, d, poly[:, 1])
+        for end, (i, j) in ((s < 0, (0, 1)), (s > 1, (-1, -2))):
+            k = (poly[i] - poly[j]) / max(abs(d[i] - d[j]), 1e-6)
+            t = np.where(s < 0, -s, s - 1)
+            x = np.where(end, poly[i, 0] + k[0] * t, x)
+            y = np.where(end, poly[i, 1] + k[1] * t, y)
+        return x, y
+    tx, ty = along(top)
+    bx, by = along(bot)
+    t = ((np.arange(H + 2 * pad) - pad) / max(H - 1, 1))[:, None]
+    X = tx[None] * (1 - t) + bx[None] * t
+    Y = ty[None] * (1 - t) + by[None] * t
+    return X.astype(np.float32), Y.astype(np.float32)
+
+
+def fit_page(img, warp, pad=22, padx=14, strip=8):
+    """The bend of a printed page, measured from its own lines of type. The page between
+    the `warp` curves is unrolled roughly, then cut into narrow vertical strips. Going out
+    from the middle strip, each strip's row profile of ink is matched to the strips already
+    aligned beside it by a smooth vertical offset (a quadratic down the page): neighbouring
+    strips differ by much less than a line, so no part of the page can slip a whole line.
+    A book's pages bulge and curl near the spine, so two curves cannot follow them; the type
+    itself shows how. Returns the maps from the flat page to the image and the text block's
+    rectangle in flat pixels."""
+    cv2, np = _np()
+    f = img.astype(np.float32)
+    g = f.mean(2)
+    paper = cv2.morphologyEx(g, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    sheet = cv2.morphologyEx((g > 110).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+    sheet = cv2.erode(sheet, np.ones((9, 9), np.uint8))
+    red = cv2.dilate(((f[..., 2] - f[..., 1]) > 35).astype(np.uint8), np.ones((5, 5), np.uint8))   # a bookmark
+    ink = (((paper - g) / np.maximum(paper, 1)).clip(0, 1) * (paper > 90) * sheet * (1 - red)).astype(np.float32)
+    top = np.array(warp['top'], float)
+    bot = np.array(warp['bottom'], float)
+    W = int(round(max(top[-1, 0] - top[0, 0], bot[-1, 0] - bot[0, 0])))
+    H = int(round(np.mean(bot[:, 1] - top[:, 1])))
+    X, Y = _bilinear_base(warp, W, H, pad, padx)
+    fh, fw = X.shape
+    flat = cv2.remap(ink, X, Y, cv2.INTER_LINEAR)
+    cols = flat.sum(0)
+    live = np.nonzero(np.convolve(cols, np.ones(strip), 'same') > 0.2 * np.median(cols[cols > 0]))[0]
+    centres = np.arange(live[0] + strip // 2, live[-1] - strip // 2 + 1, strip)
+    vv = np.arange(fh, dtype=np.float32)
+    kern = np.exp(-np.arange(-4, 5) ** 2 / (2 * 1.2 ** 2))
+
+    def profile(c):
+        return np.convolve(flat[:, c - strip // 2:c + strip // 2].sum(1), kern, 'same')
+    profs = {c: profile(c) for c in centres}
+    vn = (vv - fh / 2) / fh
+    cand = [(a, b, q) for a in np.arange(-3, 3.01, 0.25) for b in np.arange(-6, 6.01, 0.5) for q in (-3, -1.5, 0, 1.5, 3)]
+    cand = np.array(cand, np.float32)
+    shifts = cand[:, 0:1] + cand[:, 1:2] * vn[None] + cand[:, 2:3] * (vn[None] ** 2 - 1 / 12)
+    mid = len(centres) // 2
+    disp = {centres[mid]: np.zeros(fh, np.float32)}
+    aligned = {centres[mid]: profs[centres[mid]]}
+    for order in (range(mid + 1, len(centres)), range(mid - 1, -1, -1)):
+        done = [centres[mid]]
+        for k in order:
+            c = centres[k]
+            ref = np.mean([aligned[d] for d in done[-3:]], axis=0)
+            base = disp[done[-1]]
+            pos = vv[None] + base[None] + shifts          # where to read this strip's profile
+            samp = np.stack([np.interp(p, vv, profs[c], left=0, right=0) for p in pos])
+            sc = (samp * ref[None]).sum(1) / (np.linalg.norm(samp, axis=1) * np.linalg.norm(ref) + 1e-9)
+            best = int(np.argmax(sc))
+            disp[c] = base + shifts[best]
+            aligned[c] = samp[best]
+            done.append(c)
+    # offsets between the strip centres, smoothed across, held flat past the outer strips
+    D = np.stack([disp[c] for c in centres], 1)
+    D = cv2.GaussianBlur(D, (0, 0), sigmaX=0.8, sigmaY=2)
+    uu = np.arange(fw)
+    dy = np.stack([np.interp(uu, centres, D[r]) for r in range(fh)]).astype(np.float32)
+    # the offsets were read in the flat page: carry them back as image positions
+    Xs = cv2.remap(X, uu[None].repeat(fh, 0).astype(np.float32), (vv[:, None] + dy).astype(np.float32), cv2.INTER_LINEAR,
+                   borderMode=cv2.BORDER_REPLICATE)
+    Ys = cv2.remap(Y, uu[None].repeat(fh, 0).astype(np.float32), (vv[:, None] + dy).astype(np.float32), cv2.INTER_LINEAR,
+                   borderMode=cv2.BORDER_REPLICATE)
+    # extrapolate rows read beyond the map linearly (remap only replicates the edge)
+    lo = vv[:, None] + dy
+    step = Y[1:2] - Y[0:1]
+    Ys = np.where(lo < 0, Y[0:1] + lo * step, np.where(lo > fh - 1, Y[-1:] + (lo - fh + 1) * step, Ys))
+    flat = cv2.remap(ink, Xs, Ys, cv2.INTER_LINEAR)
+    # the text block: from the top of the first line of type to the foot of the last, and
+    # between the margins of the justified lines
+    rows = np.convolve(flat.sum(1), kern / kern.sum(), 'same')
+    hi = np.percentile(rows[rows > 0], 90)
+    peaks = []
+    for r in range(1, fh - 1):
+        if rows[r] >= rows[r - 1] and rows[r] > rows[r + 1] and rows[r] > 0.3 * hi:
+            if peaks and r - peaks[-1] < 7:
+                if rows[r] > rows[peaks[-1]]:
+                    peaks[-1] = r
+            else:
+                peaks.append(r)
+    pitch = float(np.median(np.diff(peaks)))
+    height = np.median([rows[p] for p in peaks])
+    # a page number under the text (or a running head over it) is a weak line set apart
+    while len(peaks) > 2 and rows[peaks[-1]] < 0.55 * height and peaks[-1] - peaks[-2] > 1.25 * pitch:
+        peaks.pop()
+    while len(peaks) > 2 and rows[peaks[0]] < 0.55 * height and peaks[1] - peaks[0] > 1.25 * pitch:
+        peaks.pop(0)
+    lo = 0.12 * hi
+    v0 = peaks[0]
+    while v0 > 0 and rows[v0 - 1] > lo and peaks[0] - v0 < pitch * 0.75:
+        v0 -= 1
+    v1 = peaks[-1]
+    while v1 < fh - 1 and rows[v1 + 1] > lo and v1 - peaks[-1] < pitch * 0.5:
+        v1 += 1
+    v1 += 1
+    # the margins: each line runs out from the middle of the page until a gap wider than a
+    # word space (the spine, the next page's type); most lines are justified to both margins
+    ends = []
+    mid_u = fw // 2
+    for p in peaks:
+        band = flat[max(p - int(pitch / 3), 0):p + int(pitch / 3) + 1].max(0) > 0.2
+        lo_u = hi_u = mid_u
+        while lo_u > 0 and band[max(lo_u - 9, 0):lo_u].any():
+            lo_u -= 1
+        while hi_u < fw - 1 and band[hi_u + 1:hi_u + 10].any():
+            hi_u += 1
+        ends.append((lo_u, hi_u))
+    ends = np.array(ends)
+    # kept a few pixels inside: by the spine the page curls away and the edge of the paper
+    # cuts the first letters off, which a wide Chinese character shows plainly
+    u0 = int(np.percentile(ends[:, 0], 30)) + 4
+    u1 = int(np.percentile(ends[:, 1], 70)) + 1 - 4
+    return Xs.astype(np.float32), Ys.astype(np.float32), (u0, v0, u1, v1)
+
+
+def _splat(cov_flat, X, Y, shape, scale):
+    """Carry a flat coverage, `scale` pixels to each flat pixel of the maps, onto the image
+    by forward splatting (bilinear weights, oversampled), so it stays smooth where the page
+    is foreshortened."""
+    cv2, np = _np()
+    h, w = shape
+    fh, fw = cov_flat.shape
+    up = 2
+    src = cv2.resize(cov_flat, (fw * up, fh * up), interpolation=cv2.INTER_LINEAR)
+    # map coordinates at the centres of the oversampled flat pixels
+    gx = (np.arange(fw * up) + 0.5) / (scale * up) - 0.5
+    gy = (np.arange(fh * up) + 0.5) / (scale * up) - 0.5
+    mx, my = np.meshgrid(gx.astype(np.float32), gy.astype(np.float32))
+    xs = cv2.remap(X, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).ravel()
+    ys = cv2.remap(Y, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).ravel()
+    v = src.ravel()
+    acc = np.zeros(h * w, np.float64)
+    wsum = np.zeros(h * w, np.float64)
+    x0 = np.floor(xs).astype(np.int64)
+    y0 = np.floor(ys).astype(np.int64)
+    fx = xs - x0
+    fy = ys - y0
+    for dx, dy, wt in ((0, 0, (1 - fx) * (1 - fy)), (1, 0, fx * (1 - fy)), (0, 1, (1 - fx) * fy), (1, 1, fx * fy)):
+        xx, yy = x0 + dx, y0 + dy
+        ok = (xx >= 0) & (xx < w) & (yy >= 0) & (yy < h)
+        idx = yy[ok] * w + xx[ok]
+        np.add.at(acc, idx, v[ok] * wt[ok])
+        np.add.at(wsum, idx, wt[ok])
+    return (acc / np.maximum(wsum, 1e-6)).reshape(h, w).astype(np.float32)
+
+
+def warped_text(layout, blk, text, fonts_dir, shape, seed, strips=32, img=None):
     """Text on a curved or slanted page (an open book): set flat on a blank sheet at twice
     the size, then bend onto the page between the `warp` curves: `top` and `bottom` are
     polylines left to right along the top of the first line and the bottom of the last;
@@ -660,6 +839,12 @@ def warped_text(layout, blk, text, fonts_dir, shape, seed, strips=32):
     if blk['warp'].get('sheet'):
         # a sheet of another shape is stretched to fit: tall condensed lettering on a cover
         fw, fh = (int(round(v * WARP_SCALE)) for v in blk['warp']['sheet'])
+    fit = None
+    if blk['warp'].get('fit') and img is not None:
+        # an open book: the bend is measured from the original lines of type
+        X, Y, (u0, v0, u1, v1) = fit_page(img, blk['warp'])
+        fw, fh = (u1 - u0) * WARP_SCALE, (v1 - v0) * WARP_SCALE
+        fit = (X, Y, u0, v0)
     sub = {k: v for k, v in blk.items() if k not in ('warp', 'poly', 'rect', 'erase', 'id')}
     for key in WARP_KEYS:
         if key in sub:
@@ -672,6 +857,11 @@ def warped_text(layout, blk, text, fonts_dir, shape, seed, strips=32):
     flat = render(np.full((fh, fw, 3), 255, np.uint8), flat_layout, {'t': text}, fonts_dir, seed)
     cov_flat = cv2.GaussianBlur(1 - flat.astype(np.float32).mean(2) / 255, (0, 0), 0.6 * WARP_SCALE / 2)
     h, w = shape
+    if fit:
+        X, Y, u0, v0 = fit
+        full = np.zeros((X.shape[0] * WARP_SCALE, X.shape[1] * WARP_SCALE), np.float32)
+        full[v0 * WARP_SCALE:v0 * WARP_SCALE + fh, u0 * WARP_SCALE:u0 * WARP_SCALE + fw] = cov_flat
+        return _splat(full, X, Y, shape, WARP_SCALE)
     cov = np.zeros((h, w), np.float32)
     us = np.linspace(0, fw, strips + 1)
     for i in range(strips):
