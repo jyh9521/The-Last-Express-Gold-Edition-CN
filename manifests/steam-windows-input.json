@@ -167,6 +167,18 @@
    "role": "button image"
   },
   {
+   "path": "res/menus/ingame/map-ipad.jpg",
+   "size": 225700,
+   "sha256": "0bd61a8f2fe299601ce470b2fb542b6eb444076a64eb737b7b1030af7934881b",
+   "role": "in-game train map (title lettering)"
+  },
+  {
+   "path": "res/menus/ingame/map-iphone@2x.jpg",
+   "size": 190086,
+   "sha256": "80820183161d34efc88e3bc4ce0eb41622beda139c75b43eac3f0c86b71d0df7",
+   "role": "in-game train map (title lettering)"
+  },
+  {
    "path": "res/menus/ingame/quit.png",
    "size": 13652,
    "sha256": "979854cde07fe3b7654bfee56eb4ea4efa7cffc857e7f7fa3eb8b5ec7ea1ed67",

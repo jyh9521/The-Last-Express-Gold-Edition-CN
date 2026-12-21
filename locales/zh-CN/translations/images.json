@@ -110,6 +110,30 @@
    "review": "draft",
    "review_source_sha256": null,
    "reason": ""
+  },
+  {
+   "id": "image:res/menus/ingame/map-ipad.jpg",
+   "resource": "res/menus/ingame/map-ipad.jpg",
+   "context": "image lettering; title of the in-game train map (4:3 layout)",
+   "text_role": "other",
+   "source_sha256": "f42872e30194f91ad9d84f9d4398fcbf34c706c18692735dfd640f969703495a",
+   "target": "巴黎—君士坦丁堡",
+   "disposition": "translated",
+   "review": "draft",
+   "review_source_sha256": null,
+   "reason": ""
+  },
+  {
+   "id": "image:res/menus/ingame/map-iphone@2x.jpg",
+   "resource": "res/menus/ingame/map-iphone@2x.jpg",
+   "context": "image lettering; title of the in-game train map (tall layout)",
+   "text_role": "other",
+   "source_sha256": "f42872e30194f91ad9d84f9d4398fcbf34c706c18692735dfd640f969703495a",
+   "target": "巴黎—君士坦丁堡",
+   "disposition": "translated",
+   "review": "draft",
+   "review_source_sha256": null,
+   "reason": ""
   }
  ]
 }

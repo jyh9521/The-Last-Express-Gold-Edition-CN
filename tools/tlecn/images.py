@@ -24,6 +24,8 @@ IMAGES = {
     'res/menus/ingame/quit_off.png': ('button', 'Menu', 'in-game menu button, disabled'),
     'res/menus/ingame/replay.png': ('button', 'Replay', 'in-game menu button, enabled'),
     'res/menus/ingame/replay_off.png': ('button', 'Replay', 'in-game menu button, disabled'),
+    'res/menus/ingame/map-ipad.jpg': ('map', 'Paris - Constantinople', 'title of the in-game train map (4:3 layout)'),
+    'res/menus/ingame/map-iphone@2x.jpg': ('map', 'Paris - Constantinople', 'title of the in-game train map (tall layout)'),
 }
 
 
@@ -179,6 +181,67 @@ def make_button(orig, text):
     return clean
 
 
+def make_map(path, text):
+    """The train map's title: white capitals on blueprint paper. The lettering and its
+    faint glow are lifted out and the paper is filled from a clear band of the same sheet
+    above or below, matched to the local light; the Chinese is set in a heavy serif, white,
+    soft edged and letter spaced like the original capitals, with the same glow."""
+    import cv2
+    import numpy as np
+    a = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_COLOR).astype(np.float32)
+    h, w, _ = a.shape
+    g = a.mean(2)
+    loc = cv2.medianBlur(g.astype(np.uint8), 31).astype(np.float32)
+    lit = (g - loc) > 18
+    # the title: the first band of bright lettering from the top
+    rows = lit[:int(h * 0.3)].sum(1)
+    on = np.nonzero(rows > 2)[0]
+    run = np.split(on, np.nonzero(np.diff(on) > 8)[0] + 1)[0]
+    y0, y1 = int(run[0]), int(run[-1]) + 1
+    cols = np.nonzero(lit[y0:y1].any(0))[0]
+    x0, x1 = int(cols[0]), int(cols[-1]) + 1
+    th = y1 - y0
+    m = np.zeros((h, w), np.uint8)
+    m[max(y0 - 12, 0):y1 + 12, max(x0 - 12, 0):x1 + 12] = lit[max(y0 - 12, 0):y1 + 12, max(x0 - 12, 0):x1 + 12]
+    m = cv2.dilate(m, np.ones((9, 9), np.uint8))
+    # a band of plain paper: the shift that brings the fewest bright marks into the hole
+    best = None
+    for sh in [d * s for s in (1, -1) for d in range(th + 16, th + 120, 4)]:
+        if y0 - 12 + sh < 0 or y1 + 12 + sh > h:
+            continue
+        bad = int(lit[np.roll(m, sh, axis=0) > 0].sum())
+        if best is None or bad < best[0]:
+            best = (bad, sh)
+    src = np.roll(a, -best[1], axis=0)
+    known = (1 - m).astype(np.float32)
+    tgt = cv2.GaussianBlur(a * known[..., None], (0, 0), 14) / np.maximum(cv2.GaussianBlur(known, (0, 0), 14), 1e-3)[..., None]
+    fill = src * tgt / np.maximum(cv2.GaussianBlur(src, (0, 0), 12), 1)
+    fm = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 2)[..., None]
+    out = a * (1 - fm) + fill * fm
+    # the Chinese title
+    track = 0.12
+    size = int(th * 0.95)
+    while True:
+        f = font(size, 800)
+        widths = [f.getlength(c) for c in text]
+        total = sum(widths) + track * size * (len(text) - 1)
+        if total <= (x1 - x0) * 0.8 or size <= 10:
+            break
+        size -= 1
+    lay = Image.new('L', (w, h), 0)
+    d = ImageDraw.Draw(lay)
+    x = (x0 + x1) / 2 - total / 2
+    for c, cw in zip(text, widths):
+        d.text((x + cw / 2, (y0 + y1) / 2), c, font=f, fill=255, anchor='mm')
+        x += cw + track * size
+    mk = cv2.GaussianBlur(np.asarray(lay, np.float32) / 255, (0, 0), 0.6)
+    glow = cv2.GaussianBlur(mk, (0, 0), th * 0.08) * 0.35
+    out = out + (255 - out) * glow[..., None]
+    out = out + (np.array([252, 252, 253], np.float32) - out) * mk[..., None]
+    ok, buf = cv2.imencode('.jpg', np.clip(out, 0, 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])
+    return buf.tobytes()
+
+
 def build_images(gdir, payload, used_text):
     cat = common.read_catalog('images')
     if cat is None:
@@ -189,12 +252,16 @@ def build_images(gdir, payload, used_text):
         text = targets.get(f'image:{rel}')
         if not text:
             continue
-        orig = Image.open(gdir / rel).convert('RGBA')
-        out = make_title(orig, text) if kind == 'title' else make_button(orig, text)
-        buf = io.BytesIO()
-        out.save(buf, 'PNG', optimize=True)
+        if kind == 'map':
+            data = make_map(gdir / rel, text)
+        else:
+            orig = Image.open(gdir / rel).convert('RGBA')
+            out = make_title(orig, text) if kind == 'title' else make_button(orig, text)
+            buf = io.BytesIO()
+            out.save(buf, 'PNG', optimize=True)
+            data = buf.getvalue()
         dest = payload / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(buf.getvalue())
+        dest.write_bytes(data)
         report[rel] = f'{kind} "{text}"'
     return report
