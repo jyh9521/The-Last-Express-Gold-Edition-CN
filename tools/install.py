@@ -67,11 +67,48 @@ def classify(game, entry):
     return 'unknown'
 
 
+def release_font(path):
+    """After the game has run, the Windows Font Cache service keeps its TTF files open, so they
+    cannot be replaced or deleted. Stop that service (it starts again on demand) and report
+    whether it was stopped. Needs an administrator terminal, which installing already does."""
+    if os.name != 'nt' or path.suffix.lower() not in ('.ttf', '.otf'):
+        return False
+    import subprocess
+    import time
+    print(f'{path.name} is held by the Windows Font Cache service; stopping the service briefly')
+    subprocess.run(['sc', 'stop', 'FontCache'], capture_output=True)
+    for _ in range(40):
+        out = subprocess.run(['sc', 'query', 'FontCache'], capture_output=True, text=True,
+                             errors='replace').stdout
+        if 'STOPPED' in out or ' 1 ' in out.split('STATE', 1)[-1][:20]:
+            return True
+        time.sleep(0.25)
+    return True
+
+
+def restart_font_cache():
+    if os.name == 'nt':
+        import subprocess
+        subprocess.run(['sc', 'start', 'FontCache'], capture_output=True)
+
+
 def copy_atomic(src, dst):
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(dst.name + '.tle-zh-tmp')
     shutil.copyfile(src, tmp)
-    os.replace(tmp, dst)
+    try:
+        os.replace(tmp, dst)
+    except PermissionError:
+        if not release_font(dst):
+            tmp.unlink(missing_ok=True)
+            raise
+        try:
+            os.replace(tmp, dst)
+        except PermissionError:
+            tmp.unlink(missing_ok=True)
+            raise SystemExit(f'{dst} is still in use; close the game, or restart Windows and retry')
+        finally:
+            restart_font_cache()
 
 
 def install(game, payload_root):
@@ -139,7 +176,15 @@ def uninstall(game, payload_root):
             continue
         if info['operation'] == 'add':
             if target.exists():
-                target.unlink()
+                try:
+                    target.unlink()
+                except PermissionError:
+                    if not release_font(target):
+                        raise
+                    try:
+                        target.unlink()
+                    finally:
+                        restart_font_cache()
             restored += 1
             continue
         src = backup / safe_rel(rel)
