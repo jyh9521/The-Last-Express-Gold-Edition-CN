@@ -843,6 +843,10 @@ def warped_text(layout, blk, text, fonts_dir, shape, seed, strips=32, img=None):
     if blk['warp'].get('fit') and img is not None:
         # an open book: the bend is measured from the original lines of type
         X, Y, (u0, v0, u1, v1) = fit_page(img, blk['warp'])
+        # `inset`: [left, right] pixels more inside, where the page's corner curls in and
+        # full Chinese lines would run onto its edge
+        il, ir = blk['warp'].get('inset', (0, 0))
+        u0, u1 = u0 + il, u1 - ir
         fw, fh = (u1 - u0) * WARP_SCALE, (v1 - v0) * WARP_SCALE
         fit = (X, Y, u0, v0)
     sub = {k: v for k, v in blk.items() if k not in ('warp', 'poly', 'rect', 'erase', 'id')}
