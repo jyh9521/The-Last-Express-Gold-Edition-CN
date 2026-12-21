@@ -115,6 +115,19 @@ def merge_thin(slots, typical):
     return out
 
 
+_COVERED = {}
+
+
+def covered(font_path):
+    """The characters a font file has glyphs for."""
+    if font_path not in _COVERED:
+        from fontTools.ttLib import TTFont
+        f = TTFont(font_path, lazy=True)
+        _COVERED[font_path] = {chr(c) for c in f.getBestCmap()}
+        f.close()
+    return _COVERED[font_path]
+
+
 def wrap_into(text, font, widths):
     """Fill lines of the given widths; returns list of lines (may be more than widths)."""
     lines, cur, i = [], '', 0
@@ -214,8 +227,11 @@ def render(img, layout, texts, fonts_dir, seed=1):
     for rect in layout.get('clear', []):
         # page areas where every mark goes (stray strokes outside the text blocks:
         # crossing-out lines, flourishes)
-        cm, _ = ink_mask(gray, rect, layout.get('thresh', 0.16), k, layout.get('paper_min', 0))
+        cm, _ = ink_mask(gray, rect, layout.get('thresh', 0.16), k, layout.get('paper_min', 0),
+                         grow_back=layout.get('grow_back', 3))
         rep = cv2.dilate(cm.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=layout.get('grow', 1)) > 0
+        if layout.get('paper_min'):
+            rep &= paper_region(gray, layout['paper_min'], inset=0)
         fills.append((rep, img))
         total |= rep
     dil = total.astype(np.uint8) * 255
@@ -237,8 +253,15 @@ def render(img, layout, texts, fonts_dir, seed=1):
         amount = layout['grain']
     else:
         near = (cv2.dilate(dil, np.ones((9, 9), np.uint8)) > 0) & ~sel
-        hp = (gray - cv2.GaussianBlur(gray, (0, 0), 1.5)) / np.maximum(cv2.GaussianBlur(gray, (0, 0), 1.5), 1)
-        amount = float(np.std(hp[near])) if near.any() else 0.03
+        base = cv2.GaussianBlur(gray, (0, 0), 1.5)
+        hp = (gray - base) / np.maximum(base, 1)
+        if near.any():
+            # only bright paper (not edges, shadows or ink halos), and robust to outliers
+            v = hp[near & (base >= np.percentile(base[near], 40))]
+            amount = 1.4826 * float(np.median(np.abs(v - np.median(v)))) if v.size else 0.03
+        else:
+            amount = 0.03
+        amount = min(amount, 0.04)
     clean *= 1 + noise[..., None] * amount * sel[..., None]
     out = clean
     style = STYLE_DEFAULTS[layout.get('style', 'hand')]
@@ -302,13 +325,37 @@ def render(img, layout, texts, fonts_dir, seed=1):
             plain += part
             on = not on
         text = plain
-        while True:
-            font = ImageFont.truetype(font_path, size)
-            widths = [c1 - c0 for _a, _b, c0, c1 in slots_use]
-            lines = wrap_into(text, font, widths)
-            if len(lines) <= len(slots_use) or size <= 8:
-                break
-            size -= 1
+        if blk.get('flow'):
+            # a whole page or column of running text: paragraphs (split at '\n') set from
+            # the block top at a pitch of size * lead, each starting with `indent` pixels,
+            # with `para_gap` empty lines between them; the largest size from `size` down
+            # that fits the block is used
+            size = blk.get('size', 14)
+            while True:
+                font = ImageFont.truetype(font_path, size)
+                pitch = size * blk.get('lead', 1.35)
+                lines, slots_use = [], []
+                yc = y0 + size / 2 + blk.get('top', 0)
+                for pi, para in enumerate(text.split('\n')):
+                    if pi and blk.get('para_gap'):
+                        yc += pitch * blk['para_gap']
+                    ind = blk.get('indent', 0) if pi == 0 else blk.get('para_indent', blk.get('indent', 0))
+                    for j, ln in enumerate(wrap_into(para, font, [x1 - x0 - ind, x1 - x0]) or ['']):
+                        lines.append(ln)
+                        sx = x0 + (ind if j == 0 else 0)
+                        slots_use.append((yc - size / 2, yc + size / 2, sx, x1))
+                        yc += pitch
+                if yc - pitch + size / 2 <= y1 or size <= 8:
+                    break
+                size -= 1
+        else:
+            while True:
+                font = ImageFont.truetype(font_path, size)
+                widths = [c1 - c0 for _a, _b, c0, c1 in slots_use]
+                lines = wrap_into(text, font, widths)
+                if len(lines) <= len(slots_use) or size <= 8:
+                    break
+                size -= 1
         if len(lines) > len(slots_use):
             raise ValueError(f'{blk["id"]}: text does not fit ({len(lines)} lines for {len(slots_use)})')
         # spread a short text over the block's lines from the top
@@ -346,8 +393,16 @@ def render(img, layout, texts, fonts_dir, seed=1):
                 wob = style['wobble'] * size * 0.06
                 dx = rng.normal(0, wob * 0.3) if wob else 0
                 dy = rng.normal(0, wob) if wob else 0
-                d.text((x + dx, top + dy), ch, font=font, fill=255 if style is not STYLE_DEFAULTS['type']
-                       else int(255 * rng.uniform(0.78, 1.0)))
+                fill = 255 if style is not STYLE_DEFAULTS['type'] else int(255 * rng.uniform(0.78, 1.0))
+                if ch in ' \u3000' or ch in covered(font_path):
+                    d.text((x + dx, top + dy), ch, font=font, fill=fill)
+                elif ch == '\u00b7':
+                    # middle dot missing from the font (Long Cang): a small round dot
+                    r = max(1.0, size * 0.07)
+                    cx_, cy_ = x + font.getlength(ch) / 2 + dx, cy + dy
+                    d.ellipse((cx_ - r, cy_ - r, cx_ + r, cy_ + r), fill=fill)
+                else:
+                    raise ValueError(f'{blk["id"]}: {font_path} has no glyph for {ch!r}')
                 x += font.getlength(ch) + extra
             if run:
                 strokes.append((run[0], run_end, cy))

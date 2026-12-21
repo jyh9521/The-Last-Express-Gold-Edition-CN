@@ -26,9 +26,9 @@
 | `TheLastExpressSteam.exe` | 主程序 | PE | 见“主程序补丁” |
 | 标题、按钮 PNG | 图片文字 | PNG | 重新绘制 |
 | `roms/BG.zip` 的 `EN/end*.BG` | 结局的手写日记页，15 张 | 16 字节头 + JPEG | 去掉英文手写，用旁白译文重写，只改写 zip 结尾 |
-| `roms/BG.zip` 的电报、信件、诗等 | 文件特写，目前 13 张 | 16 字节头 + JPEG | 按 `locales/zh-CN/bg-layout.json` 擦字重排，译文在 `bgtext` 目录 |
+| `roms/BG.zip` 的电报、信件、诗等 | 文件特写，目前 22 张 | 16 字节头 + JPEG | 按 `locales/zh-CN/bg-layout.json` 擦字重排，译文在 `bgtext` 目录 |
 
-尚未处理：`roms/BG.zip` 里其余 155 张含英文的背景图（报纸、丽贝卡的日记、档案、乘客名单、时刻表、书封、标题画面等），`SEQ.zip`、`NIS.zip`、`TGA.zip` 里的画面文字（报纸、信件、地图等），`res/menus/ingame/map-*.jpg` 列车地图。
+尚未处理：`roms/BG.zip` 里其余 146 张含英文的背景图（报纸、丽贝卡的日记、乘客名单、时刻表、书封、标题画面等），`SEQ.zip`、`NIS.zip`、`TGA.zip` 里的画面文字（报纸、信件、地图等），`res/menus/ingame/map-*.jpg` 列车地图。
 
 ## 语言选择
 

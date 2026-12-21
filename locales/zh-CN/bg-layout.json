@@ -936,6 +936,503 @@
     }
    ]
   },
+  "kdoss01": {
+   "what": "detective's covering letter to Kronos about Whitney, Friday",
+   "role": "story",
+   "style": "type",
+   "font": "ZhuqueFangsong-Regular.ttf",
+   "ink": [
+    28,
+    24,
+    24
+   ],
+   "bold": 0.35,
+   "thresh": 0.1,
+   "kernel": 11,
+   "grow": 2,
+   "clear": [
+    [
+     6,
+     0,
+     458,
+     420
+    ]
+   ],
+   "blocks": [
+    {
+     "id": "00",
+     "rect": [
+      10,
+      0,
+      300,
+      12
+     ],
+     "lines": [
+      [
+       4,
+       22
+      ]
+     ],
+     "size": 12
+    },
+    {
+     "id": "01",
+     "rect": [
+      6,
+      16,
+      458,
+      36
+     ],
+     "lines": [
+      [
+       25,
+       10
+      ]
+     ],
+     "size": 13
+    },
+    {
+     "id": "02",
+     "rect": [
+      6,
+      42,
+      458,
+      84
+     ],
+     "flow": true,
+     "size": 13,
+     "lead": 1.0,
+     "para_gap": 0
+    },
+    {
+     "id": "03",
+     "rect": [
+      6,
+      94,
+      458,
+      420
+     ],
+     "flow": true,
+     "size": 13,
+     "lead": 1.32,
+     "para_gap": 1
+    }
+   ],
+   "paper_min": 35
+  },
+  "kdoss02": {
+   "what": "detective's report on Whitney, page 1",
+   "role": "story",
+   "style": "type",
+   "font": "ZhuqueFangsong-Regular.ttf",
+   "ink": [
+    28,
+    24,
+    24
+   ],
+   "bold": 0.35,
+   "thresh": 0.1,
+   "kernel": 11,
+   "grow": 2,
+   "clear": [
+    [
+     14,
+     0,
+     466,
+     448
+    ]
+   ],
+   "blocks": [
+    {
+     "id": "01",
+     "rect": [
+      16,
+      2,
+      466,
+      36
+     ],
+     "flow": true,
+     "size": 12,
+     "lead": 1.0,
+     "para_gap": 0
+    },
+    {
+     "id": "02",
+     "rect": [
+      16,
+      48,
+      466,
+      448
+     ],
+     "flow": true,
+     "size": 13,
+     "lead": 1.32,
+     "para_gap": 1
+    }
+   ],
+   "paper_min": 35
+  },
+  "kdoss03": {
+   "what": "detective's report on Whitney, page 2",
+   "role": "story",
+   "style": "type",
+   "font": "ZhuqueFangsong-Regular.ttf",
+   "ink": [
+    28,
+    24,
+    24
+   ],
+   "bold": 0.35,
+   "thresh": 0.1,
+   "kernel": 11,
+   "grow": 2,
+   "clear": [
+    [
+     22,
+     24,
+     468,
+     450
+    ]
+   ],
+   "blocks": [
+    {
+     "id": "01",
+     "rect": [
+      24,
+      30,
+      468,
+      450
+     ],
+     "flow": true,
+     "size": 13,
+     "lead": 1.32,
+     "para_gap": 1
+    }
+   ],
+   "paper_min": 35
+  },
+  "kdoss04": {
+   "what": "detective's report on Whitney, page 3",
+   "role": "story",
+   "style": "type",
+   "font": "ZhuqueFangsong-Regular.ttf",
+   "ink": [
+    28,
+    24,
+    24
+   ],
+   "bold": 0.35,
+   "thresh": 0.1,
+   "kernel": 11,
+   "grow": 2,
+   "clear": [
+    [
+     20,
+     20,
+     462,
+     150
+    ]
+   ],
+   "blocks": [
+    {
+     "id": "01",
+     "rect": [
+      22,
+      24,
+      462,
+      200
+     ],
+     "flow": true,
+     "size": 13,
+     "lead": 1.32,
+     "para_gap": 1
+    }
+   ],
+   "paper_min": 35
+  },
+  "kdoss05": {
+   "what": "Perlmutter's letter to Kronos from London",
+   "role": "story",
+   "style": "hand",
+   "font": "LongCang-Regular.ttf",
+   "ink": [
+    24,
+    18,
+    12
+   ],
+   "bold": 0.45,
+   "thresh": 0.12,
+   "grow": 2,
+   "clear": [
+    [
+     28,
+     8,
+     458,
+     400
+    ],
+    [
+     28,
+     395,
+     232,
+     416
+    ]
+   ],
+   "blocks": [
+    {
+     "id": "01",
+     "rect": [
+      260,
+      14,
+      456,
+      42
+     ],
+     "lines": [
+      [
+       27,
+       260,
+       450
+      ]
+     ],
+     "size": 18,
+     "align": "right"
+    },
+    {
+     "id": "02",
+     "rect": [
+      28,
+      40,
+      200,
+      64
+     ],
+     "lines": [
+      [
+       52,
+       33
+      ]
+     ],
+     "size": 18
+    },
+    {
+     "id": "03",
+     "rect": [
+      30,
+      77,
+      452,
+      400
+     ],
+     "flow": true,
+     "size": 19,
+     "lead": 1.2,
+     "para_gap": 0,
+     "indent": 48
+    }
+   ]
+  },
+  "kdoss06": {
+   "what": "Perlmutter's letter to Kronos from Paris, page 1",
+   "role": "story",
+   "style": "hand",
+   "font": "LongCang-Regular.ttf",
+   "ink": [
+    24,
+    18,
+    12
+   ],
+   "bold": 0.45,
+   "thresh": 0.12,
+   "grow": 2,
+   "clear": [
+    [
+     18,
+     8,
+     458,
+     452
+    ]
+   ],
+   "blocks": [
+    {
+     "id": "01",
+     "rect": [
+      240,
+      12,
+      456,
+      40
+     ],
+     "lines": [
+      [
+       25,
+       250,
+       440
+      ]
+     ],
+     "size": 18,
+     "align": "right"
+    },
+    {
+     "id": "02",
+     "rect": [
+      18,
+      36,
+      200,
+      60
+     ],
+     "lines": [
+      [
+       48,
+       22
+      ]
+     ],
+     "size": 18
+    },
+    {
+     "id": "03",
+     "rect": [
+      22,
+      75,
+      452,
+      452
+     ],
+     "flow": true,
+     "size": 19,
+     "lead": 1.2,
+     "para_gap": 0,
+     "indent": 46
+    }
+   ]
+  },
+  "kdoss07": {
+   "what": "Perlmutter's letter to Kronos from Paris, page 2",
+   "role": "story",
+   "style": "hand",
+   "font": "LongCang-Regular.ttf",
+   "ink": [
+    24,
+    18,
+    12
+   ],
+   "bold": 0.45,
+   "thresh": 0.12,
+   "grow": 2,
+   "clear": [
+    [
+     18,
+     24,
+     458,
+     472
+    ]
+   ],
+   "blocks": [
+    {
+     "id": "01",
+     "rect": [
+      22,
+      28,
+      452,
+      472
+     ],
+     "flow": true,
+     "size": 19,
+     "lead": 1.2,
+     "para_gap": 0,
+     "indent": 0,
+     "para_indent": 48
+    }
+   ]
+  },
+  "kdoss08": {
+   "what": "Perlmutter's letter to Kronos from Paris, page 3",
+   "role": "story",
+   "style": "hand",
+   "font": "LongCang-Regular.ttf",
+   "ink": [
+    24,
+    18,
+    12
+   ],
+   "bold": 0.45,
+   "thresh": 0.12,
+   "grow": 2,
+   "clear": [
+    [
+     26,
+     30,
+     458,
+     455
+    ]
+   ],
+   "blocks": [
+    {
+     "id": "01",
+     "rect": [
+      34,
+      38,
+      452,
+      455
+     ],
+     "flow": true,
+     "size": 19,
+     "lead": 1.2,
+     "para_gap": 0,
+     "indent": 0,
+     "para_indent": 58
+    }
+   ]
+  },
+  "kdoss09": {
+   "what": "Perlmutter's letter to Kronos from Paris, page 4, signed",
+   "role": "story",
+   "style": "hand",
+   "font": "LongCang-Regular.ttf",
+   "ink": [
+    24,
+    18,
+    12
+   ],
+   "bold": 0.45,
+   "thresh": 0.12,
+   "grow": 2,
+   "clear": [
+    [
+     18,
+     28,
+     460,
+     190
+    ]
+   ],
+   "blocks": [
+    {
+     "id": "01",
+     "rect": [
+      22,
+      32,
+      452,
+      150
+     ],
+     "flow": true,
+     "size": 19,
+     "lead": 1.2,
+     "para_gap": 0,
+     "indent": 0,
+     "para_indent": 70
+    },
+    {
+     "id": "02",
+     "rect": [
+      190,
+      160,
+      458,
+      190
+     ],
+     "lines": [
+      [
+       173,
+       200
+      ]
+     ],
+     "size": 18
+    }
+   ]
+  },
   "tatlet00": {
    "what": "Tatiana's drafts of a note to Alexei Dolnikov, all crossed out",
    "role": "story",
@@ -1416,7 +1913,8 @@
        314
       ]
      ],
-     "fit": true
+     "fit": true,
+     "dy": 2
     },
     {
      "id": "03",
