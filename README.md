@@ -41,6 +41,16 @@ python tools/install.py uninstall --game "C:\Program Files (x86)\Steam\steamapps
 
 游戏里请保持“游戏语音语言”为英语。补丁替换的是英文资源，其他语音语言仍显示原文。
 
+### 全屏显示不全
+
+这是原版的问题，和汉化无关：游戏没有声明支持高分屏缩放，在缩放比例高于 100% 的屏幕上，它按物理分辨率开窗口，Windows 又把窗口再放大一次，于是全屏或大窗口会超出屏幕。打开下面的开关即可（只改当前用户的兼容性设置，不改游戏文件）：
+
+```powershell
+python tools/dpi_fix.py on --game "C:\Program Files (x86)\Steam\steamapps\common\LastExpress"
+```
+
+效果等同于在 `TheLastExpressSteam.exe` 的“属性 → 兼容性 → 更改高 DPI 设置”里勾选“替代高 DPI 缩放行为”，缩放执行选“应用程序”。关闭用 `off`，查看用 `status`。
+
 ## 覆盖范围
 
 | 内容 | 状态 |

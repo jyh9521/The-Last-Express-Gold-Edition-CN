@@ -59,3 +59,7 @@
 - 字幕的显示宽度上限按每行 24 个全角字估算，没有实测。
 - 积分页（`credits.html`）、传记、章节简介在游戏里由哪种标签渲染、宽度多少，尚未实测；换行是否按预期生效要在游戏里确认。
 - 成就弹窗的引号：主程序在成就名前拼接一个英文双引号，译文 `"已解锁` 负责补上后引号。
+
+## 高分屏显示
+
+`TheLastExpressSteam.exe` 内嵌的清单只有 `requestedExecutionLevel`，没有 `dpiAware`。程序用 `EnumDisplaySettingsW` 取物理分辨率、`ChangeDisplaySettingsW`/`SetWindowPos` 设定窗口，在缩放高于 100% 时被系统 DPI 虚拟化再放大，窗口超出屏幕。`tools/dpi_fix.py` 写入当前用户的兼容性标志 `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers` → `~ HIGHDPIAWARE`，不改可执行文件。实机效果待验证。
