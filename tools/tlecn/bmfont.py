@@ -65,8 +65,10 @@ def render_glyph(font, ch, fill, outline=1):
     w, h = right - left + 2 * pad, bottom - top + 2 * pad
     mask = Image.new('L', (w, h), 0)
     ImageDraw.Draw(mask).text((pad - left, pad - top), ch, font=font, fill=255, anchor='ls')
-    shadow = mask.filter(ImageFilter.MaxFilter(2 * outline + 1)).filter(ImageFilter.GaussianBlur(0.6))
-    shadow = shadow.point(lambda v: int(v * 0.75))
+    # the original atlases have a fully opaque black ring round every letter; a softer one
+    # lets light backgrounds show through and the subtitles become hard to read
+    shadow = mask.filter(ImageFilter.MaxFilter(2 * outline + 1)).filter(ImageFilter.GaussianBlur(0.5))
+    shadow = shadow.point(lambda v: min(255, int(v * 1.6)))
     img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     img.putalpha(shadow)
     face = Image.new('RGBA', (w, h), fill + (255,))
@@ -93,7 +95,7 @@ class ShelfPacker:
         return self.y + self.row_h
 
 
-def build_font(fnt_text, atlas, ttf_path, variation, size, chars, png_name, width=2048):
+def build_font(fnt_text, atlas, ttf_path, variation, size, chars, png_name, width=2048, outline=1):
     """Return (fnt_text, atlas_image, missing_chars)."""
     src = parse_fnt(fnt_text)
     atlas = atlas.convert('RGBA')
@@ -129,7 +131,7 @@ def build_font(fnt_text, atlas, ttf_path, variation, size, chars, png_name, widt
         if cmap is not None and cid not in cmap:
             missing.append(ch)
             continue
-        img, xo, top, adv = render_glyph(cjk, ch, fill)
+        img, xo, top, adv = render_glyph(cjk, ch, fill, outline)
         glyphs[cid] = (img, xo, base + top, adv)
 
     # Pack tallest first for a compact shelf layout; output order stays by code point.

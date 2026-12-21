@@ -45,8 +45,8 @@ VENDOR_FONTS = {
 # Original BMFont -> Chinese source font, weight and pixel size of the added glyphs.
 SANS, SERIF = 'NotoSansSC[wght].ttf', 'NotoSerifSC[wght].ttf'
 BMFONTS = {
-    'BMFonts/CentGothicBMFont21.fnt': {'ttf': SANS, 'wght': 500, 'size': 20},
-    'BMFonts/CentGothicBMFont27.fnt': {'ttf': SANS, 'wght': 500, 'size': 26},
+    'BMFonts/CentGothicBMFont21.fnt': {'ttf': SANS, 'wght': 500, 'size': 20, 'outline': 2},
+    'BMFonts/CentGothicBMFont27.fnt': {'ttf': SANS, 'wght': 500, 'size': 26, 'outline': 2},
     'BMFonts/RingbearerBMFont21.fnt': {'ttf': SERIF, 'wght': 600, 'size': 20},
     'BMFonts/RingbearerBMFont27.fnt': {'ttf': SERIF, 'wght': 600, 'size': 25},
     'BMFonts/RingbearerBMFont29.fnt': {'ttf': SERIF, 'wght': 600, 'size': 27},

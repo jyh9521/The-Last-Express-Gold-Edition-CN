@@ -265,7 +265,7 @@ def build_fonts(gdir, used_text):
         atlas = Image.open(gdir / png_rel)
         ttf = common.VENDOR_DIR / 'fonts' / spec['ttf']
         text, img, missing = bmfont.build_font(fnt_text, atlas, ttf, spec['wght'], spec['size'],
-                                               chars, Path(png_rel).name)
+                                               chars, Path(png_rel).name, outline=spec.get('outline', 1))
         if missing:
             raise ValueError(f'{fnt_rel}: characters missing from {spec["ttf"]}: {"".join(missing)}')
         write(fnt_rel, text)

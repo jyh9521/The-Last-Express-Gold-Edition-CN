@@ -63,7 +63,7 @@
 
 - 原 BMFont 只有 190 个拉丁字符，单页图集。cocos2d-x 2.1.5 的 `CCBMFontConfiguration` 只读第 0 页，所以生成的字体仍是单页，宽 2048，高度按需取 2 的幂，上限 4096。
 - 原字符的字形和度量原样保留；只有 `·` 改用中文字体，让姓名间隔号居中。
-- 新字形：CentGothic 系列用 Noto Sans SC（字重 500），Ringbearer 系列用 Noto Serif SC（字重 600）。颜色取原图集中最常见的不透明颜色（CentGothic21 为金色 254,203,50），外加一圈约 1 像素的半透明深色描边，模仿原图集的效果。
+- 新字形：CentGothic 系列用 Noto Sans SC（字重 500），Ringbearer 系列用 Noto Serif SC（字重 600）。颜色取原图集中最常见的不透明颜色（CentGothic21 为金色 254,203,50），外加一圈不透明的黑色描边：原图集的描边约 1 像素，但汉字笔画密，同样细的描边在浅色背景上看不清（2026-12-21 实机反馈字幕描边太浅），所以 CentGothic 系列（字幕和界面正文）描边 2 像素，Ringbearer 系列 1 像素。
 - `res/Ringbearer.ttf`：Windows 版 cocos2d-x 用文件名去掉扩展名作为 GDI 字体名，所以把 Noto Serif SC 实例化为字重 600、按用到的字符做子集，再把字体族名改为 `Ringbearer`。哪些界面用了这个 TTF 尚未确认。
 - 字符集：所有译文用到的字符，加上 ASCII 和常用中文标点。新增译文后要重新构建字体。
 
