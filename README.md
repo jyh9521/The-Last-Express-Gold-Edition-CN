@@ -51,7 +51,7 @@ python tools/install.py uninstall --game "C:\Program Files (x86)\Steam\steamapps
 | 教程提示 | 已翻译 44 组 |
 | 人物传记 | 已翻译 20 人 |
 | 制作人员 | 职务已翻译，人名和公司名保留原文 |
-| 外语对白的英文字幕（`SBE.zip` 中的 `EN/`） | 进行中 |
+| 外语对白的英文字幕（`SBE.zip` 中的 `EN/`） | 已翻译 1036 条 |
 | 标题与按钮图片 | 已重绘 9 张 |
 | 字体 | 7 套 BMFont 补入中文字形，`res/Ringbearer.ttf` 换为中文子集字体 |
 
@@ -69,7 +69,9 @@ python tools/install.py uninstall --game "C:\Program Files (x86)\Steam\steamapps
 python tools/check.py
 ```
 
-它会检查数据格式、中文句末标点规则（见 [中文风格](locales/zh-CN/STYLE.md)）、两行文本的行数和行宽。游戏版本更新后，用 `python tools/extract.py` 重新提取原文，已有译文按 ID 保留，原文变动的条目会标记为待复核。
+构建后可以再运行 `python tools/verify_payload.py`，把生成的补丁读回来，和原文件、译文逐项比对。
+
+`check.py` 会检查数据格式、中文句末标点规则（见 [中文风格](locales/zh-CN/STYLE.md)）、两行文本的行数和行宽。游戏版本更新后，用 `python tools/extract.py` 重新提取原文，已有译文按 ID 保留，原文变动的条目会标记为待复核。
 
 ## 技术文档
 

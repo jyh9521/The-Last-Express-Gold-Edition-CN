@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Read the built payload back and compare it with the originals and the catalogs (G2).
+
+- XML/HTML: putting the original leaf text back into the output must give the original
+  file byte for byte (only leaf text changed); every leaf with a target holds it.
+- SBE.zip: same entry names and order; non-English entries byte-identical; English
+  subtitles keep cue count and timing; cue text equals the catalog target.
+- Fonts: every character of every built text exists in every built BMFont.
+- No-edit round trip: rebuilding XML with an empty mapping is byte-identical, and
+  SBE parse -> build -> parse gives identical cues.
+"""
+
+import argparse
+import io
+import sys
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from tlecn import common, formats, resources as R, text as T  # noqa: E402
+from tlecn.bmfont import parse_fnt, ZERO_WIDTH_BREAK  # noqa: E402
+from tlecn import fonts_config  # noqa: E402
+
+PAYLOAD = common.BUILD_DIR / 'payload'
+
+
+def check_xml(gdir, errors, texts):
+    import build  # noqa: E402  (same directory)
+    for name, (rel, kind, mirrors) in R.XML_RESOURCES.items():
+        mapping = build.xml_mapping(name)
+        for path in [rel] + mirrors:
+            orig = (gdir / path).read_bytes().decode('utf-8')
+            out = (PAYLOAD / path).read_bytes().decode('utf-8')
+            same, _ = formats.xml_replace(orig, kind, {})
+            if same != orig:
+                errors.append(f'{path}: no-edit rebuild is not byte-identical')
+            o_leaves = formats.xml_leaves(orig, kind)
+            n_leaves = formats.xml_leaves(out, kind)
+            if [l[0] for l in o_leaves] != [l[0] for l in n_leaves]:
+                errors.append(f'{path}: leaf IDs differ after build')
+                continue
+            restored, _ = formats.xml_replace(out, kind, {l[0]: l[4] for l in o_leaves})
+            if restored != orig:
+                errors.append(f'{path}: bytes outside translated text changed')
+            for key, _t, _a, _b, val in n_leaves:
+                if key in mapping and val != T.insert_breaks(mapping[key]):
+                    errors.append(f'{path}: {key} does not hold its target')
+                texts.append(val)
+
+
+def check_credits(gdir, errors, texts):
+    for path in [R.CREDITS_FILE] + R.CREDITS_MIRRORS:
+        orig = (gdir / path).read_bytes().decode('utf-8')
+        out = (PAYLOAD / path).read_bytes().decode('utf-8')
+        o = formats.credits_entries(orig)
+        n = formats.credits_entries(out)
+        if [x[0] for x in o] != [x[0] for x in n]:
+            errors.append(f'{path}: paragraph count changed')
+            continue
+        pieces, pos = [], 0
+        for (_k, _c, a, b, _v), (_k2, _c2, oa, ob, _v2) in zip(n, o):
+            pieces += [out[pos:a], orig[oa:ob]]
+            pos = b
+        pieces.append(out[pos:])
+        if ''.join(pieces) != orig:
+            errors.append(f'{path}: bytes outside translated text changed')
+        texts.extend(x[4] for x in n)
+
+
+def check_sbe(gdir, errors, texts):
+    tmap = common.targets('subtitles')
+    with zipfile.ZipFile(gdir / R.SBE_ZIP) as zo, zipfile.ZipFile(PAYLOAD / R.SBE_ZIP) as zn:
+        oi, ni = zo.infolist(), zn.infolist()
+        if [i.filename for i in oi] != [i.filename for i in ni]:
+            errors.append('SBE.zip: entry names or order changed')
+            return
+        for a, b in zip(oi, ni):
+            if (a.compress_type, a.date_time, a.external_attr) != (b.compress_type, b.date_time, b.external_attr):
+                errors.append(f'SBE.zip: metadata changed for {a.filename}')
+            da, db = zo.read(a), zn.read(b)
+            is_en = a.filename.upper().startswith(R.SBE_LANG + '/') and a.filename.upper().endswith('.SBE')
+            if not is_en:
+                if da != db:
+                    errors.append(f'SBE.zip: non-English entry changed: {a.filename}')
+                continue
+            co, _ = formats.sbe_parse(da)
+            cn, used = formats.sbe_parse(db)
+            if formats.sbe_parse(formats.sbe_build(co))[0] != co:
+                errors.append(f'SBE.zip: no-edit round trip failed for {a.filename}')
+            if len(co) != len(cn) or any(x[:2] != y[:2] for x, y in zip(co, cn)):
+                errors.append(f'SBE.zip: cue count or timing changed in {a.filename}')
+                continue
+            if len(db) % formats.SBE_BLOCK:
+                errors.append(f'SBE.zip: {a.filename} not padded to {formats.SBE_BLOCK}')
+            base = a.filename.split('/', 1)[1].rsplit('.', 1)[0]
+            for i, cue in enumerate(cn):
+                tgt = tmap.get(f'sbe:{base}:{i + 1:02d}')
+                if tgt is not None:
+                    top, bottom = (tgt.split('\n') + [''])[:2]
+                    if (cue[2], cue[3]) != (top, bottom):
+                        errors.append(f'SBE.zip: {base} cue {i + 1} text differs from target')
+                texts.append(cue[2] + cue[3])
+
+
+def check_fonts(errors, texts):
+    needed = {c for c in ''.join(texts) if ord(c) >= 32} - {'\x00'}
+    for fnt_rel in fonts_config.BMFONTS:
+        font = parse_fnt((PAYLOAD / fnt_rel).read_text(encoding='utf-8'))
+        have = {chr(i) for i in font['chars']}
+        missing = needed - have
+        if missing:
+            errors.append(f'{fnt_rel}: missing {len(missing)} glyph(s): {"".join(sorted(missing))[:40]}')
+        zw = font['chars'].get(ord(ZERO_WIDTH_BREAK))
+        if not zw or zw['xadvance'] != 0 or zw['width'] != 0:
+            errors.append(f'{fnt_rel}: U+200A must be a zero-width glyph')
+        w, h = font['common']['scaleW'], font['common']['scaleH']
+        if w > 4096 or h > 4096 or font['common']['pages'] != 1:
+            errors.append(f'{fnt_rel}: atlas must be one page up to 4096x4096')
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--game')
+    a = ap.parse_args(argv)
+    gdir = common.game_dir(a.game)
+    problems = common.verify_inputs(gdir)
+    if problems:
+        print('\n'.join(problems))
+        return 1
+    errors, texts = [], []
+    check_xml(gdir, errors, texts)
+    check_credits(gdir, errors, texts)
+    check_sbe(gdir, errors, texts)
+    check_fonts(errors, texts)
+    for e in errors[:50]:
+        print('ERROR', e)
+    print('PASS: payload read-back matches originals and catalogs' if not errors
+          else f'FAIL: {len(errors)} problem(s)')
+    return 0 if not errors else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
