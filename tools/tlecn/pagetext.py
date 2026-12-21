@@ -987,6 +987,13 @@ def sheet_text(blk, other, fonts_dir, shape, seed):
         cov = cv2.remap(cov_flat, grid[..., 0] * s, grid[..., 1] * s, cv2.INTER_LINEAR, borderValue=0)
     else:
         cov = cv2.warpPerspective(cov_flat, H, (w, h), flags=cv2.INTER_LINEAR)
+    if blk.get('crisp'):
+        # shrunk far below the size it was set at, the hand blurs into grey strokes while
+        # the original small hand stays black and sharp: strokes are brought up to full
+        # ink (the coverage a stroke's middle reaches, scaled to 1) and the edges steepened
+        sharp = cov + 0.8 * (cov - cv2.GaussianBlur(cov, (0, 0), 0.8))
+        top = float(np.percentile(cov[cov > 0.05], 90)) if (cov > 0.05).any() else 1.0
+        cov = np.clip(sharp / max(top * blk['crisp'], 1e-3), 0, 1) ** 0.8
     cov *= blk.get('strength', 1.0)
     if blk.get('clip'):
         m = np.zeros((h, w), np.uint8)
