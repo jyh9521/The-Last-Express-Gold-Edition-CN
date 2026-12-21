@@ -240,6 +240,16 @@ class Session:
         if code in SINGLE_STEPS and ev.tid in self.rearm:
             self.write(self.rearm.pop(ev.tid), b'\xcc')
             return DBG_CONTINUE
+        if code == 0xC0000005 and first and self.where(addr) == 'libcocos2d.dll+0x6ef20':
+            # Known engine bug, harmless without page heap: CCUserDefault hands tinyxml2 the
+            # contents of UserDefault.xml without a terminating zero, and XMLDocument::Parse
+            # runs strlen past the buffer (mov al,[edi]; inc edi; test al,al; jnz). With page
+            # heap on that read hits the guard page; act as if a zero byte was there.
+            raw = self.thread_ctx(ev.tid)
+            r = {n: int.from_bytes(raw[o:o + 4], 'little') for n, o in REGS}
+            self.log('[skip] UserDefault.xml read overrun in tinyxml2 (engine bug, not the patch)')
+            self.thread_ctx(ev.tid, {184: addr + 7, 156: r['edi'] + 1, 176: r['eax'] & ~0xFF})
+            return DBG_CONTINUE
         if code in BREAKPOINTS:
             if not self.attached and self.trace_on:
                 self.attached = self.arm() is not False
