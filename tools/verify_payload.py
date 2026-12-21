@@ -174,6 +174,8 @@ def check_exe(gdir, errors):
     nim = exepatch._Image(new)
     if nim.get(exepatch.SUB_START, len(exepatch.SUBTITLE_CODE)) != exepatch.SUBTITLE_CODE:
         errors.append('exe: subtitle code not in place')
+    if nim.get(exepatch.PATH_ALLOC_AT, 7) != exepatch.PATH_ALLOC_NEW:
+        errors.append('exe: save-path allocation fix not in place')
     if struct.unpack_from('<H', new, im.dllchar)[0] & 0x40:
         errors.append('exe: DYNAMIC_BASE still set')
     for _orig, sites in exepatch.FONT_REDIRECTS.values():

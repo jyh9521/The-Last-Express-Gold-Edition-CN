@@ -16,6 +16,13 @@
    font name that does not contain ".ttf" with "res/TLEsans.ttf" before jumping to the engine.
 3. Save slots. After a save is deleted the slot button is set to a hard-coded
    "Slot N / New Game"; the operands are pointed at the translated text instead.
+3b. Save-file path buffer (engine bug). At start-up 0x49AE00-0x49B0B6 copies eight save-file
+   paths (%LOCALAPPDATA%\TheLastExpressSteam\<name>) into malloc'd buffers. Seven allocate
+   length + 1; the last one (0x49B08F) allocates only the length, so strcpy writes the final
+   zero one byte past the block. When the path length is a multiple of 8 (56 characters for a
+   four-letter user name) that byte lands in the next heap block's header and the game dies
+   later with heap corruption (0xC0000374), at random points such as starting a new game.
+   Found with page heap on 2026-12-21. The push of the length is replaced by a fixed 1024.
 4. ASLR is turned off (DYNAMIC_BASE cleared), because the new code carries absolute addresses
    that have no relocation entries, and the old relocation entries inside the replaced range
    would otherwise corrupt it.
@@ -104,6 +111,10 @@ FONT_REDIRECTS = {
     'res/TLEsansB.ttf': (0x553624, [0x42B6F1, 0x42B8A3, 0x42BAC1]),
     'res/TLEsansB.ttf ': (0x552D0C, [0x425B6F, 0x425C5C, 0x425F2B, 0x425F7E]),
 }
+PATH_ALLOC_AT = 0x49B08F
+PATH_ALLOC_OLD = bytes.fromhex('ffb424cc000000')   # push dword [esp+0xcc] (the length)
+PATH_ALLOC_NEW = bytes.fromhex('68000400009090')   # push 0x400; nop; nop
+
 SLOT_SITES = {  # slot number -> (original string VA, push imm32 site)
     1: (0x553594, 0x42A7C7),
     2: (0x553580, 0x42A851),
@@ -201,6 +212,9 @@ def patch(data, slot_texts):
             raise ValueError(f'unexpected register load at {site:#x}')
         stub = CREATE_STUB if iat == CREATE_IAT else SETFONT_STUB
         im.put(site, bytes([mov_imm]) + struct.pack('<I', stub) + b'\x90')
+    if im.get(PATH_ALLOC_AT, 7) != PATH_ALLOC_OLD:
+        raise ValueError('unexpected code at the save-path allocation')
+    im.put(PATH_ALLOC_AT, PATH_ALLOC_NEW)
     flags = struct.unpack_from('<H', im.d, im.dllchar)[0]
     struct.pack_into('<H', im.d, im.dllchar, flags & ~0x0040)
     return bytes(im.d)
@@ -212,6 +226,7 @@ def patched_ranges():
     for _orig, sites in FONT_REDIRECTS.values():
         r += [(s, 4) for s in sites]
     r += [(site, 4) for _o, site in SLOT_SITES.values()]
+    r += [(PATH_ALLOC_AT, 7)]
     r += [(site, 6) for site in CREATE_CALLS + SETFONT_CALLS]
     r += [(site, 6) for site, _i, _r in REG_LOADS]
     return r
