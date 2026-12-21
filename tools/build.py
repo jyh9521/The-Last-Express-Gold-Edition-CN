@@ -16,10 +16,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from tlecn import common, formats, resources as R, text as T  # noqa: E402
-from tlecn import bmfont, fonts_config, images  # noqa: E402
+from tlecn import bmfont, exepatch, fonts_config, images  # noqa: E402
 
 PAYLOAD = common.BUILD_DIR / 'payload'
 VOICE_CUES = common.LOCALE_DIR / 'voice-cues.json'
+EXE = 'TheLastExpressSteam.exe'
+BACKUP_DIR = '_tle_zh_cn_backup'  # same as install.py
 SUBTITLE_MAX_WIDTH = 24  # full-width cells per subtitle line
 
 
@@ -118,7 +120,7 @@ def build_sbe(gdir, used_text):
                     for line in (top, bottom):
                         if T.display_width(line) > SUBTITLE_MAX_WIDTH:
                             raise ValueError(f'subtitle line too wide in {base} cue {i + 1}: {line!r}')
-                    cue[2], cue[3] = top, bottom
+                    cue[2], cue[3] = formats.sbe_codes(top), formats.sbe_codes(bottom)
                     used_text.append(top + bottom)
                     touched = True
                 if touched:
@@ -164,11 +166,40 @@ def voice_sbe(existing, used_text):
             for line in (top, bottom):
                 if T.display_width(line) > SUBTITLE_MAX_WIDTH:
                     raise ValueError(f'voice subtitle line too wide in {name} cue {i + 1}: {line!r}')
-            rows.append([start, stop, top, bottom])
+            rows.append([start, stop, formats.sbe_codes(top), formats.sbe_codes(bottom)])
             used_text.append(top + bottom)
         if rows:
             out.append((sbe_name, formats.sbe_build(rows)))
     return out
+
+
+def build_exe(gdir):
+    tmap = common.targets('ui')
+    slots = {n: tmap[f'ui:play-new_slot{n}'] for n in range(1, 5)}
+    data = exepatch.patch((gdir / EXE).read_bytes(), slots)
+    write(EXE, data)
+    return {EXE: 'subtitle text, label fonts, save-slot text'}
+
+
+def original_inputs(gdir):
+    """If the patch is installed, assemble the original inputs from the installer backup."""
+    if not common.verify_inputs(gdir):
+        return gdir
+    backup = gdir / BACKUP_DIR
+    if not backup.is_dir():
+        return gdir
+    tmp = common.BUILD_DIR / 'inputs'
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    for e in common.load_manifest()['files']:
+        src = backup / e['path']
+        if not src.is_file() or common.sha256_file(src) != e['sha256']:
+            src = gdir / e['path']
+        dst = tmp / e['path']
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+    print(f'patch is installed; using original files from {backup}')
+    return tmp
 
 
 def build_fonts(gdir, used_text):
@@ -190,9 +221,9 @@ def build_fonts(gdir, used_text):
         img.save(out, 'PNG', optimize=True)
         write(png_rel, out.getvalue())
         report[fnt_rel] = f'{text.count(chr(10) + "char ")} glyphs, atlas {img.size[0]}x{img.size[1]}'
-    ttf_rel, data = fonts_config.build_ttf(chars)
-    write(ttf_rel, data)
-    report[ttf_rel] = f'{len(data)} bytes'
+    for ttf_rel, data in fonts_config.build_ttfs(chars).items():
+        write(ttf_rel, data)
+        report[ttf_rel] = f'{len(data)} bytes'
     return report
 
 
@@ -201,7 +232,7 @@ def main(argv=None):
     ap.add_argument('--game')
     ap.add_argument('--skip-fonts', action='store_true', help='text only (fast check)')
     args = ap.parse_args(argv)
-    gdir = common.game_dir(args.game)
+    gdir = original_inputs(common.game_dir(args.game))
     problems = common.verify_inputs(gdir)
     if problems:
         print('\n'.join(problems))
@@ -217,6 +248,7 @@ def main(argv=None):
     report.update(build_credits(gdir, used))
     report.update(build_sbe(gdir, used))
     report.update(images.build_images(gdir, PAYLOAD, used))
+    report.update(build_exe(gdir))
     if not args.skip_fonts:
         report.update(build_fonts(gdir, used))
     manifest = common.load_manifest()

@@ -33,8 +33,22 @@ BMFONTS = {
 # Always present: ASCII, digits and the Chinese punctuation set used by the style guide.
 BASE_CHARS = (string.printable.strip() + ' ' + '，。、；：？！“”‘’（）《》「」『』—…·～')
 
-TTF_TARGET = 'res/Ringbearer.ttf'
-TTF_FAMILY = 'Ringbearer'  # cocos2d-x on Windows selects the GDI face by file stem
+# GDI fonts for CCLabelTTF. cocos2d-x on Windows loads the file and selects the GDI face by
+# the file stem, so each copy is renamed to its stem.
+#   Ringbearer.ttf: labels created with "res/Ringbearer.ttf" (chapters, menus)
+#   RINGM.ttf: labels from CCBi layouts ("RINGM.ttf")
+#   TLEsans.ttf / TLEsansB.ttf: labels that asked for "Arial" / "Arial-bold" / "Arial-BoldMT";
+#     the patched executable points them here (see exepatch.py), so Chinese no longer falls
+#     back to whatever system font Windows picks.
+TTFS = {
+    'res/Ringbearer.ttf': (SERIF, 600),
+    'res/RINGM.ttf': (SERIF, 600),
+    'res/TLEsans.ttf': (SANS, 500),
+    'res/TLEsansB.ttf': (SANS, 700),
+}
+# Zero-width blank glyphs: U+200A is the line-break marker inserted between Chinese characters,
+# U+FFFD is what a half-revealed UTF-8 character turns into during the typewriter effect.
+BLANK_CHARS = (0x200A, 0xFFFD)
 
 
 def check_vendor():
@@ -47,33 +61,59 @@ def check_vendor():
         raise SystemExit(f'missing or changed vendor fonts: {missing}; run python tools/fetch_fonts.py')
 
 
-def build_ttf(chars):
-    """Static Noto Serif SC instance, subset to the used characters, renamed to Ringbearer."""
+def add_blank_glyphs(font, codepoints):
+    from fontTools.ttLib.tables._g_l_y_f import Glyph
+    order = font.getGlyphOrder()
+    name = 'uniBlank'
+    if name not in order:
+        font.setGlyphOrder(order + [name])
+        font['glyf'][name] = Glyph()
+        font['hmtx'][name] = (0, 0)
+        if 'vmtx' in font:
+            font['vmtx'][name] = (0, 0)
+        font['maxp'].numGlyphs = len(font.getGlyphOrder())
+    for table in font['cmap'].tables:
+        if table.isUnicode():
+            for cp in codepoints:
+                if cp <= 0xFFFF or table.format in (12, 13):
+                    table.cmap[cp] = name
+
+
+def build_ttf(chars, src, wght, family):
+    """Static instance of a Noto CJK font, subset to the used characters, renamed to `family`."""
     from fontTools.ttLib import TTFont
     from fontTools.varLib import instancer
     from fontTools import subset
 
-    font = TTFont(str(common.VENDOR_DIR / 'fonts' / SERIF))
-    font = instancer.instantiateVariableFont(font, {'wght': 600})
+    font = TTFont(str(common.VENDOR_DIR / 'fonts' / src))
+    font = instancer.instantiateVariableFont(font, {'wght': wght})
     opts = subset.Options()
     opts.name_IDs = ['*']
     opts.name_languages = ['*']
     opts.layout_features = ['*']
     opts.notdef_outline = True
     sub = subset.Subsetter(opts)
-    sub.populate(text=''.join(sorted(chars)))
+    sub.populate(text=''.join(sorted(c for c in chars if ord(c) not in BLANK_CHARS)))
     sub.subset(font)
+    add_blank_glyphs(font, BLANK_CHARS)
     names = font['name']
     for rec in list(names.names):
-        if rec.nameID in (1, 4, 16):
-            names.setName(TTF_FAMILY, rec.nameID, rec.platformID, rec.platEncID, rec.langID)
-        elif rec.nameID == 6:
-            names.setName(TTF_FAMILY, rec.nameID, rec.platformID, rec.platEncID, rec.langID)
+        if rec.nameID in (1, 4, 6, 16):
+            names.setName(family, rec.nameID, rec.platformID, rec.platEncID, rec.langID)
         elif rec.nameID == 2:
             names.setName('Regular', rec.nameID, rec.platformID, rec.platEncID, rec.langID)
         elif rec.nameID == 17:
             names.removeNames(nameID=17)
     font['OS/2'].usWeightClass = 400
+    font['OS/2'].fsSelection = (font['OS/2'].fsSelection & ~0x21) | 0x40
+    font['head'].macStyle = 0
     buf = io.BytesIO()
     font.save(buf)
-    return TTF_TARGET, buf.getvalue()
+    return buf.getvalue()
+
+
+def build_ttfs(chars):
+    out = {}
+    for rel, (src, wght) in TTFS.items():
+        out[rel] = build_ttf(chars, src, wght, rel.rsplit('/', 1)[1].rsplit('.', 1)[0])
+    return out

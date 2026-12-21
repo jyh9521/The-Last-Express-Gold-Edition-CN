@@ -121,6 +121,38 @@ def credits_replace(text, mapping, transform=lambda s: s):
 
 SBE_BLOCK = 2048
 
+# The executable maps each SBE character code through a 256-entry table before drawing
+# (TheLastExpressSteam.exe 0x4EF0B0): identity, except a few DOS code-page positions that
+# become Latin-1 letters. Codes 0x100 and above are written as Unicode by the patched
+# executable (see exepatch.py), so Chinese text is stored as UTF-16 code units.
+SBE_CHARMAP = list(range(256))
+SBE_CHARMAP[0x5F] = 0x2D
+for _i, _c in zip(range(0x80, 0x91), (0xC7, 0xFC, 0xE9, 0xE3, 0xE4, 0xE2, 0xE0, 0xE7, 0xEA, 0xEB,
+                                      0xE8, 0xEF, 0xEE, 0xEC, 0xC4, 0xC0, 0xC9)):
+    SBE_CHARMAP[_i] = _c
+for _i, _c in zip(range(0x93, 0x9B), (0xF4, 0xF5, 0xF2, 0xFB, 0xF9, 0xFF, 0xF6, 0xF9)):
+    SBE_CHARMAP[_i] = _c
+for _i, _c in zip(range(0xA0, 0xA6), (0xE1, 0xED, 0xF3, 0xFA, 0xF1, 0xD1)):
+    SBE_CHARMAP[_i] = _c
+SBE_CHARMAP[0xA8], SBE_CHARMAP[0xAD], SBE_CHARMAP[0xE1] = 0xBF, 0xA1, 0xDF
+
+
+def sbe_codes(text):
+    """Translated text -> SBE character codes (as a str of code units) that display as `text`."""
+    out = []
+    for ch in text:
+        o = ord(ch)
+        if o >= 0x100:
+            out.append(ch)
+        elif SBE_CHARMAP[o] == o:
+            out.append(ch)
+        else:
+            alt = [i for i in range(256) if SBE_CHARMAP[i] == o]
+            if not alt:
+                raise ValueError(f'character {ch!r} cannot be shown in subtitles')
+            out.append(chr(alt[0]))
+    return ''.join(out)
+
 
 def sbe_parse(data):
     """Parse an SBE file. Returns (cues, used_length); cue = [start, stop, top, bottom]."""

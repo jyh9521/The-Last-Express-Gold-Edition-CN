@@ -6,7 +6,7 @@
 - 引擎：cocos2d-x 2.1.5（`libcocos2d.dll` 内的版本字符串），主程序 `TheLastExpressSteam.exe`
 - 输入清单：[manifests/steam-windows-input.json](../manifests/steam-windows-input.json)，记录了构建读取的每个文件的大小和 SHA-256
 
-主程序和引擎 DLL 只做身份核对，本补丁不修改任何可执行文件。
+引擎 DLL 只做身份核对；主程序有少量补丁，见下文“主程序补丁”。
 
 ## 资源清单
 
@@ -21,7 +21,9 @@
 | `res/menus/**/` 下的同名文件 | 移动版副本 | 同上 | 用同一份译文一并替换 |
 | `roms/SBE.zip` 的 `EN/*.SBE` | 外语对白的英文字幕，225 个文件、1036 条 | 见 [文件格式](FILE_FORMATS.md) | 解析后重建，再打回 zip |
 | `BMFonts/*.fnt` + `.png` | 界面与字幕用位图字体，原本 190 个字符 | AngelCode BMFont 文本格式 | 保留原字形，补入中文字形 |
-| `res/Ringbearer.ttf` | `CCLabelTTF` 使用的字体 | TrueType | 换为中文子集字体 |
+| `res/Ringbearer.ttf`、`res/RINGM.ttf` | `CCLabelTTF` 使用的字体（后者由 CCBi 布局引用） | TrueType | 换为中文子集字体 |
+| `res/TLEsans.ttf`、`res/TLEsansB.ttf` | 新增，替代原来请求的 Arial | TrueType | 中文黑体子集 |
+| `TheLastExpressSteam.exe` | 主程序 | PE | 见“主程序补丁” |
 | 标题、按钮 PNG | 图片文字 | PNG | 重新绘制 |
 
 尚未处理：`roms/BG.zip`、`SEQ.zip`、`NIS.zip`、`TGA.zip` 里的画面文字（报纸、信件、地图等），`res/menus/ingame/map-*.jpg` 列车地图，以及英语对白（原版没有字幕文件）。
@@ -63,3 +65,15 @@
 ## 高分屏显示
 
 `TheLastExpressSteam.exe` 内嵌的清单只有 `requestedExecutionLevel`，没有 `dpiAware`。程序用 `EnumDisplaySettingsW` 取物理分辨率、`ChangeDisplaySettingsW`/`SetWindowPos` 设定窗口，在缩放高于 100% 时被系统 DPI 虚拟化再放大，窗口超出屏幕。`tools/dpi_fix.py` 写入当前用户的兼容性标志 `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers` → `~ HIGHDPIAWARE`，不改可执行文件。2026-12-21 玩家实机确认：打开后全屏正常显示。
+
+## 主程序补丁
+
+实现见 [exepatch.py](../tools/tlecn/exepatch.py)，只针对清单里的 build 911634。2026-12-21 实机测试发现字幕乱码、界面中文粗细不一、删除存档后按钮变回英文，原因都在主程序里：
+
+- 字幕：0x4EF190 处的函数把 SBE 的每个字符只取低 8 位，经 0x6EAC68 的 256 项表（0x4EF0B0 初始化，大部分是原值，少数 DOS 代码页位置换成 Latin-1 字母）转成 Latin-1，再编码为 UTF-8 交给 `CCLabelBMFont`。中文因此变成乱码。补丁替换 0x4EF1AD–0x4EF5D8 的两段转换循环：小于 0x100 的字符仍查表，其他语言不受影响；0x100 以上直接写 UTF-8。每行上限 108 字节（36 个汉字），原程序本身限制每行 59 个字符。构建时汉字以 UTF-16 码元写入 SBE，0x80–0xFF 的字符按同一张表反查（`formats.sbe_codes`）。
+- 字体：主程序里有 13 处用 `Arial`、`Arial-bold`、`Arial-BoldMT` 创建 `CCLabelTTF`。这些名字没有中文字形，Windows 会逐字回退到系统字体；日文系统上简体专用字（车、击、动等）和其他字落在不同字体里，粗细不一。补丁把这些 `push` 的字符串地址改为 `res/TLEsans.ttf`（Noto Sans SC 500）和 `res/TLEsansB.ttf`（700）。
+- 存档按钮：删除存档后按钮文字由主程序直接写入 `Slot N / New Game`，补丁改为指向字符串表里的译文。
+- 新字符串放在被替换函数的空余处。新代码含绝对地址，旧代码的重定位项又落在替换范围内，所以清除了 PE 头的 DYNAMIC_BASE 标志，让程序固定加载在 0x400000。
+- 离线验证：`verify_payload.py` 确认补丁范围外的字节不变；另用 unicorn 模拟执行新代码，中文、Latin-1 和超长行的输出都符合预期，栈平衡。
+
+TTF 字体都加了 U+200A 和 U+FFFD 两个零宽空字形：前者是插在汉字之间的换行点，GDI 原先回退到别的字体，显示成明显的空格；后者是章节画面逐字出现时，半个 UTF-8 字符被解码成的替换字符，原先显示成问号方块。

@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tlecn import common  # noqa: E402
 
 FILES = {
-    'TheLastExpressSteam.exe': 'executable (identity only, not patched)',
+    'TheLastExpressSteam.exe': 'executable (patched: subtitle text, label fonts, save-slot text)',
     'libcocos2d.dll': 'engine library (identity only, not patched)',
     'Localization/tle_strings_en.xml': 'UI string table',
     'res/xml/chapters_en.xml': 'chapter screens',
@@ -31,6 +31,7 @@ FILES = {
     'res/menus/credits/credits-iPad.html': 'tablet credits variant',
     'roms/SBE.zip': 'subtitle archive',
     'res/Ringbearer.ttf': 'TTF label font',
+    'res/RINGM.ttf': 'TTF label font used by CCBi layouts',
     'res/menus/main/title_select.png': 'title image',
     'res/menus/settings/title_options.png': 'title image',
     'res/menus/ingame/title_bonus.png': 'title image',

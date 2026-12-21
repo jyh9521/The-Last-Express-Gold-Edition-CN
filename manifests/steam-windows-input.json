@@ -98,7 +98,7 @@
    "path": "TheLastExpressSteam.exe",
    "size": 2060288,
    "sha256": "4585846fcbdbc9362f3617b5dc71718d998ffe24635780fc127c9c1d9e8081ac",
-   "role": "executable (identity only, not patched)"
+   "role": "executable (patched: subtitle text, label fonts, save-slot text)"
   },
   {
    "path": "libcocos2d.dll",
@@ -111,6 +111,12 @@
    "size": 107280,
    "sha256": "c280207c4855c19aacbff604539e730cc827883f0134bcf1d88deb8fdd6f6480",
    "role": "TTF label font"
+  },
+  {
+   "path": "res/RINGM.ttf",
+   "size": 107280,
+   "sha256": "c280207c4855c19aacbff604539e730cc827883f0134bcf1d88deb8fdd6f6480",
+   "role": "TTF label font used by CCBi layouts"
   },
   {
    "path": "res/menus/bio/bio_en.xml",

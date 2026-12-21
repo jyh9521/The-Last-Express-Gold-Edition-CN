@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from tlecn import common, formats, resources as R, text as T  # noqa: E402
 from tlecn.bmfont import parse_fnt, ZERO_WIDTH_BREAK  # noqa: E402
-from tlecn import fonts_config  # noqa: E402
+from tlecn import exepatch, fonts_config  # noqa: E402
 
 PAYLOAD = common.BUILD_DIR / 'payload'
 
@@ -103,7 +103,7 @@ def check_sbe(gdir, errors, texts):
                 tgt = tmap.get(f'sbe:{base}:{i + 1:02d}')
                 if tgt is not None:
                     top, bottom = (tgt.split('\n') + [''])[:2]
-                    if (cue[2], cue[3]) != (top, bottom):
+                    if (cue[2], cue[3]) != (formats.sbe_codes(top), formats.sbe_codes(bottom)):
                         errors.append(f'SBE.zip: {base} cue {i + 1} text differs from target')
                 texts.append(cue[2] + cue[3])
 
@@ -121,7 +121,7 @@ def check_voice(zn, added, errors, texts):
             t = tmap.get(f'voice:{name}:{i + 1:02d}')
             if t:
                 top, bottom = (t.split('\n') + [''])[:2]
-                rows.append([start, stop, top, bottom])
+                rows.append([start, stop, formats.sbe_codes(top), formats.sbe_codes(bottom)])
         if rows:
             expected[f'{R.SBE_LANG}/{name.upper()}.SBE'] = rows
     if sorted(i.filename for i in added) != sorted(expected):
@@ -153,11 +153,61 @@ def check_fonts(errors, texts):
             errors.append(f'{fnt_rel}: atlas must be one page up to 4096x4096')
 
 
+def check_exe(gdir, errors):
+    import struct
+    orig = (gdir / 'TheLastExpressSteam.exe').read_bytes()
+    new = (PAYLOAD / 'TheLastExpressSteam.exe').read_bytes()
+    if len(orig) != len(new):
+        errors.append('exe: size changed')
+        return
+    im = exepatch._Image(orig)
+    allowed = set()
+    for va, n in exepatch.patched_ranges():
+        o = im.off(va)
+        allowed.update(range(o, o + n))
+    allowed.update(range(im.dllchar, im.dllchar + 2))
+    stray = [i for i in range(len(orig)) if orig[i] != new[i] and i not in allowed]
+    if stray:
+        errors.append(f'exe: {len(stray)} byte(s) changed outside the patch ranges, first at {stray[0]:#x}')
+    nim = exepatch._Image(new)
+    if nim.get(exepatch.SUB_START, len(exepatch.SUBTITLE_CODE)) != exepatch.SUBTITLE_CODE:
+        errors.append('exe: subtitle code not in place')
+    if struct.unpack_from('<H', new, im.dllchar)[0] & 0x40:
+        errors.append('exe: DYNAMIC_BASE still set')
+    for _orig, sites in exepatch.FONT_REDIRECTS.values():
+        for site in sites:
+            path = nim.cstr(struct.unpack('<I', nim.get(site, 4))[0]).decode()
+            if not (PAYLOAD / path).is_file():
+                errors.append(f'exe: font {path} at {site:#x} is not in the payload')
+    tmap = common.targets('ui')
+    for n, (_orig, site) in exepatch.SLOT_SITES.items():
+        got = nim.cstr(struct.unpack('<I', nim.get(site, 4))[0]).decode('utf-8')
+        if got != tmap[f'ui:play-new_slot{n}']:
+            errors.append(f'exe: slot {n} text differs from the string table')
+
+
+def check_ttfs(errors, texts):
+    from fontTools.ttLib import TTFont
+    needed = {ord(c) for c in ''.join(texts) if ord(c) >= 32}
+    for rel in fonts_config.TTFS:
+        font = TTFont(str(PAYLOAD / rel))
+        cmap = font.getBestCmap()
+        missing = needed - set(cmap)
+        if missing:
+            errors.append(f'{rel}: missing {len(missing)} character(s)')
+        for cp in fonts_config.BLANK_CHARS:
+            if cp not in cmap or font['hmtx'][cmap[cp]][0] != 0:
+                errors.append(f'{rel}: U+{cp:04X} must be a zero-width glyph')
+        if font['name'].getDebugName(1) != rel.rsplit('/', 1)[1][:-4]:
+            errors.append(f'{rel}: family name must equal the file stem')
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--game')
     a = ap.parse_args(argv)
-    gdir = common.game_dir(a.game)
+    import build  # noqa: E402  (same directory)
+    gdir = build.original_inputs(common.game_dir(a.game))
     problems = common.verify_inputs(gdir)
     if problems:
         print('\n'.join(problems))
@@ -167,6 +217,8 @@ def main(argv=None):
     check_credits(gdir, errors, texts)
     check_sbe(gdir, errors, texts)
     check_fonts(errors, texts)
+    check_ttfs(errors, texts)
+    check_exe(gdir, errors)
     for e in errors[:50]:
         print('ERROR', e)
     print('PASS: payload read-back matches originals and catalogs' if not errors

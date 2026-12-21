@@ -39,6 +39,10 @@ python tools/install.py uninstall --game "C:\Program Files (x86)\Steam\steamapps
 
 也可以在 Steam 里“验证游戏文件完整性”恢复原版，然后手动删除 `_tle_zh_cn_backup/`。
 
+更新补丁时先用旧补丁卸载，再安装新补丁。补丁已安装时 `build.py` 会自动从备份目录读取原版文件，不用先卸载再构建。
+
+补丁会修改主程序 `TheLastExpressSteam.exe`（字幕文字、界面字体、存档按钮文字），说明见 [技术记录](docs/TECHNICAL.md#主程序补丁)。
+
 游戏里请保持“游戏语音语言”为英语。补丁替换的是英文资源，其他语音语言仍显示原文。
 
 ### 全屏显示不全
