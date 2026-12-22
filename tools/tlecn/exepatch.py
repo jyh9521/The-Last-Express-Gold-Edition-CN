@@ -23,6 +23,13 @@
    four-letter user name) that byte lands in the next heap block's header and the game dies
    later with heap corruption (0xC0000374), at random points such as starting a new game.
    Found with page heap on 2026-12-21. The push of the length is replaced by a fixed 1024.
+3c. Subtitle loudness threshold. The routine at 0x4EFD30 picks the sound whose subtitle is shown:
+   among playing, unmuted sounds it takes the highest priority + volume, and skips any sound
+   whose volume (status & 0x1F, 0-16) is below 6. The original game only subtitled foreign
+   speech, so quiet speech (a conversation down the corridor, behind a door, at another table)
+   simply had no text. With English speech subtitled too, the player hears talk they cannot
+   read (reported 2026-12-22). The threshold is lowered to 1: every audible sound qualifies,
+   and the louder or more important one still wins when several play at once.
 4. ASLR is turned off (DYNAMIC_BASE cleared), because the new code carries absolute addresses
    that have no relocation entries, and the old relocation entries inside the replaced range
    would otherwise corrupt it.
@@ -114,6 +121,10 @@ FONT_REDIRECTS = {
 PATH_ALLOC_AT = 0x49B08F
 PATH_ALLOC_OLD = bytes.fromhex('ffb424cc000000')   # push dword [esp+0xcc] (the length)
 PATH_ALLOC_NEW = bytes.fromhex('68000400009090')   # push 0x400; nop; nop
+
+SUB_VOLUME_AT = 0x4EFDC2
+SUB_VOLUME_OLD = bytes.fromhex('83e21f83fa067226')   # and edx,1Fh; cmp edx,6; jb skip
+SUB_VOLUME_NEW = bytes.fromhex('83e21f83fa017226')   # cmp edx,1
 
 SLOT_SITES = {  # slot number -> (original string VA, push imm32 site)
     1: (0x553594, 0x42A7C7),
@@ -215,6 +226,9 @@ def patch(data, slot_texts):
     if im.get(PATH_ALLOC_AT, 7) != PATH_ALLOC_OLD:
         raise ValueError('unexpected code at the save-path allocation')
     im.put(PATH_ALLOC_AT, PATH_ALLOC_NEW)
+    if im.get(SUB_VOLUME_AT, 8) != SUB_VOLUME_OLD:
+        raise ValueError('unexpected code at the subtitle loudness check')
+    im.put(SUB_VOLUME_AT, SUB_VOLUME_NEW)
     flags = struct.unpack_from('<H', im.d, im.dllchar)[0]
     struct.pack_into('<H', im.d, im.dllchar, flags & ~0x0040)
     return bytes(im.d)
@@ -227,6 +241,7 @@ def patched_ranges():
         r += [(s, 4) for s in sites]
     r += [(site, 4) for _o, site in SLOT_SITES.values()]
     r += [(PATH_ALLOC_AT, 7)]
+    r += [(SUB_VOLUME_AT, 8)]
     r += [(site, 6) for site in CREATE_CALLS + SETFONT_CALLS]
     r += [(site, 6) for site, _i, _r in REG_LOADS]
     return r
