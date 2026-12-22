@@ -294,7 +294,7 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
         rep = cv2.dilate(cm.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=layout.get('grow', 1)) > 0
         if layout.get('paper_min'):
             rep &= paper_region(gray, layout['paper_min'], inset=0)
-        fills.append((rep, img, None, None))
+        fills.append((rep, img, layout.get('clear_fill'), None))
         total |= rep
     dil = total.astype(np.uint8) * 255
     sel = total
