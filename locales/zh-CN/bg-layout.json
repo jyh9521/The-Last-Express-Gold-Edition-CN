@@ -2606,9 +2606,9 @@
    "style": "print",
    "font": "NotoSerifSC[wght].ttf",
    "ink": [
-    40,
-    16,
-    10
+    30,
+    10,
+    6
    ],
    "thresh": 0.3,
    "kernel": 21,
@@ -2993,27 +2993,27 @@
      "warp": {
       "top": [
        [
-        194,
-        118
+        178,
+        113
        ],
        [
-        298,
-        118
+        314,
+        113
        ]
       ],
       "bottom": [
        [
-        194,
-        170
+        178,
+        172
        ],
        [
-        298,
-        170
+        314,
+        172
        ]
       ],
       "margin": 2,
       "sheet": [
-       94,
+       104,
        42
       ]
      },
@@ -3032,6 +3032,14 @@
       118,
       324,
       168
+     ],
+     "erase": [
+      [
+       170,
+       126,
+       184,
+       140
+      ]
      ]
     },
     {
@@ -3039,27 +3047,27 @@
      "warp": {
       "top": [
        [
-        194,
-        177
+        178,
+        174
        ],
        [
-        298,
-        177
+        314,
+        174
        ]
       ],
       "bottom": [
        [
-        194,
-        229
+        178,
+        233
        ],
        [
-        298,
-        229
+        314,
+        233
        ]
       ],
       "margin": 2,
       "sheet": [
-       94,
+       104,
        42
       ]
      },
@@ -3085,40 +3093,40 @@
      "warp": {
       "top": [
        [
-        180,
-        250
+        172,
+        247
        ],
        [
-        319,
-        250
+        327,
+        247
        ]
       ],
       "bottom": [
        [
-        180,
-        264
+        172,
+        266
        ],
        [
-        319,
-        264
+        327,
+        266
        ]
       ],
       "margin": 2
      },
      "lines": [
       [
-       7.0,
+       9.5,
        0,
-       139
+       155
       ]
      ],
-     "size": 11,
-     "weight": 700,
+     "size": 14,
+     "weight": 900,
      "align": "center",
      "rect": [
-      178,
+      172,
       248,
-      321,
+      327,
       266
      ]
     },
@@ -3127,40 +3135,40 @@
      "warp": {
       "top": [
        [
-        163,
-        264
+        155,
+        263
        ],
        [
-        338,
-        264
+        346,
+        263
        ]
       ],
       "bottom": [
        [
-        163,
-        279
+        155,
+        282
        ],
        [
-        338,
-        279
+        346,
+        282
        ]
       ],
       "margin": 2
      },
      "lines": [
       [
-       7.5,
+       9.5,
        0,
-       175
+       191
       ]
      ],
-     "size": 11,
-     "weight": 700,
+     "size": 14,
+     "weight": 900,
      "align": "center",
      "rect": [
-      161,
+      155,
       262,
-      340,
+      346,
       281
      ]
     },
@@ -3169,40 +3177,40 @@
      "warp": {
       "top": [
        [
-        232,
-        298
+        224,
+        294
        ],
        [
-        290,
-        298
+        298,
+        294
        ]
       ],
       "bottom": [
        [
-        232,
-        309
+        224,
+        311
        ],
        [
-        290,
-        309
+        298,
+        311
        ]
       ],
       "margin": 2
      },
      "lines": [
       [
-       5.5,
+       8.5,
        0,
-       58
+       74
       ]
      ],
-     "size": 10,
-     "weight": 800,
+     "size": 13,
+     "weight": 900,
      "align": "center",
      "rect": [
-      230,
+      224,
       296,
-      292,
+      298,
       311
      ]
     },
@@ -3211,40 +3219,40 @@
      "warp": {
       "top": [
        [
-        188,
-        312
+        180,
+        309
        ],
        [
-        313,
-        312
+        321,
+        309
        ]
       ],
       "bottom": [
        [
-        188,
-        325
+        180,
+        327
        ],
        [
-        313,
-        325
+        321,
+        327
        ]
       ],
       "margin": 2
      },
      "lines": [
       [
-       6.5,
+       9.0,
        0,
-       125
+       141
       ]
      ],
-     "size": 10,
-     "weight": 800,
+     "size": 13,
+     "weight": 900,
      "align": "center",
      "rect": [
-      186,
+      180,
       310,
-      315,
+      321,
       327
      ]
     },
@@ -3253,40 +3261,40 @@
      "warp": {
       "top": [
        [
-        211,
-        327
+        203,
+        324
        ],
        [
-        290,
-        327
+        298,
+        324
        ]
       ],
       "bottom": [
        [
-        211,
-        340
+        203,
+        343
        ],
        [
-        290,
-        340
+        298,
+        343
        ]
       ],
       "margin": 2
      },
      "lines": [
       [
-       6.5,
+       9.5,
        0,
-       79
+       95
       ]
      ],
-     "size": 10,
-     "weight": 800,
+     "size": 13,
+     "weight": 900,
      "align": "center",
      "rect": [
-      209,
+      203,
       325,
-      292,
+      298,
       342
      ]
     }
@@ -3301,13 +3309,13 @@
    "style": "print",
    "font": "NotoSerifSC[wght].ttf",
    "ink": [
-    40,
-    16,
-    10
+    30,
+    10,
+    6
    ],
-   "thresh": 0.3,
+   "thresh": 0.2,
    "kernel": 21,
-   "grow": 2,
+   "grow": 3,
    "fill": "lama",
    "grain": 0,
    "patch_from": [
@@ -3691,26 +3699,26 @@
      "warp": {
       "top": [
        [
-        182,
-        140
+        167.9,
+        140.5
        ],
        [
-        276,
-        121
+        290.1,
+        115.4
        ]
       ],
       "bottom": [
        [
-        182,
-        182
+        167.9,
+        188.0
        ],
        [
-        276,
-        158
+        290.1,
+        157.2
        ]
       ],
       "sheet": [
-       94,
+       104,
        42
       ]
      },
@@ -3718,7 +3726,7 @@
       [
        21.0,
        0,
-       94
+       104
       ]
      ],
      "size": 44,
@@ -3754,26 +3762,26 @@
      "warp": {
       "top": [
        [
-        190,
-        187
+        178.3,
+        186.0
        ],
        [
-        268,
-        174
+        279.7,
+        168.9
        ]
       ],
       "bottom": [
        [
-        190,
-        235
+        178.3,
+        240.2
        ],
        [
-        268,
-        220
+        279.7,
+        220.9
        ]
       ],
       "sheet": [
-       94,
+       104,
        42
       ]
      },
@@ -3781,7 +3789,7 @@
       [
        21.0,
        0,
-       94
+       104
       ]
      ],
      "size": 44,
@@ -3799,38 +3807,38 @@
      "warp": {
       "top": [
        [
-        178,
-        261
+        171.7,
+        259.9
        ],
        [
-        283,
-        239
+        289.3,
+        235.3
        ]
       ],
       "bottom": [
        [
-        178,
-        273
+        171.7,
+        276.7
        ],
        [
-        283,
-        251
+        289.3,
+        252.1
        ]
       ],
       "sheet": [
-       118,
-       13
+       132,
+       18
       ]
      },
      "lines": [
       [
-       6.5,
+       9.0,
        0,
-       118
+       132
       ]
      ],
-     "size": 11,
-     "weight": 700,
+     "size": 14,
+     "weight": 900,
      "align": "center"
     },
     {
@@ -3844,83 +3852,83 @@
      "warp": {
       "top": [
        [
-        165,
-        276
+        156.8,
+        274.9
        ],
        [
-        302,
-        251
+        310.2,
+        246.9
        ]
       ],
       "bottom": [
        [
-        165,
-        289
+        156.8,
+        293.1
        ],
        [
-        302,
-        264
+        310.2,
+        265.1
        ]
       ],
       "sheet": [
-       140,
-       13
+       157,
+       18
       ]
      },
      "lines": [
       [
-       6.5,
+       9.0,
        0,
-       140
+       157
       ]
      ],
-     "size": 11,
-     "weight": 700,
+     "size": 14,
+     "weight": 900,
      "align": "center"
     },
     {
      "id": "05",
      "rect": [
-      209,
-      291,
-      246,
-      311
+      188,
+      283,
+      268,
+      313
      ],
      "warp": {
       "top": [
        [
-        212,
-        297
+        210.1,
+        295.0
        ],
        [
-        243,
-        295
+        244.9,
+        292.8
        ]
       ],
       "bottom": [
        [
-        212,
-        308
+        210.1,
+        310.4
        ],
        [
-        243,
-        305
+        244.9,
+        306.8
        ]
       ],
       "sheet": [
-       40,
-       12
+       45,
+       17
       ]
      },
      "lines": [
       [
-       6.0,
+       8.5,
        0,
-       40
+       45
       ]
      ],
-     "size": 10,
-     "weight": 800,
+     "size": 13,
+     "weight": 900,
      "align": "center"
     },
     {
@@ -3934,38 +3942,38 @@
      "warp": {
       "top": [
        [
-        186,
-        320
+        180.1,
+        318.6
        ],
        [
-        284,
-        307
+        289.9,
+        304.0
        ]
       ],
       "bottom": [
        [
-        186,
-        331
+        180.1,
+        334.0
        ],
        [
-        284,
-        318
+        289.9,
+        319.4
        ]
       ],
       "sheet": [
-       100,
-       12
+       112,
+       17
       ]
      },
      "lines": [
       [
-       6.0,
+       8.5,
        0,
-       100
+       112
       ]
      ],
-     "size": 10,
-     "weight": 800,
+     "size": 13,
+     "weight": 900,
      "align": "center"
     },
     {
@@ -3979,38 +3987,38 @@
      "warp": {
       "top": [
        [
-        203,
-        330
+        199.6,
+        328.0
        ],
        [
-        259,
-        324
+        262.4,
+        321.4
        ]
       ],
       "bottom": [
        [
-        203,
-        342
+        199.6,
+        344.8
        ],
        [
-        259,
-        335
+        262.4,
+        336.8
        ]
       ],
       "sheet": [
-       80,
-       12
+       90,
+       17
       ]
      },
      "lines": [
       [
-       6.0,
+       8.5,
        0,
-       80
+       90
       ]
      ],
-     "size": 10,
-     "weight": 800,
+     "size": 13,
+     "weight": 900,
      "align": "center"
     }
    ]
@@ -4062,7 +4070,9 @@
        ]
       ],
       "fit": true,
-      "margin_top": 8
+      "margin_top": 8,
+      "band": 1,
+      "margin": 8
      },
      "flow": true,
      "size": 15,
@@ -4071,9 +4081,19 @@
      "indent": 30,
      "para_indent": 30,
      "align": "justify",
-     "paper_min": 90
+     "paper_min": 50,
+     "erase": [
+      [
+       245,
+       100,
+       253,
+       368
+      ]
+     ]
     }
-   ]
+   ],
+   "fill": "lama",
+   "grain": 0
   },
   "kstory04": {
    "what": "book 'The Sick Man of Europe', open at the Firebird story",
@@ -4122,7 +4142,8 @@
        ]
       ],
       "fit": true,
-      "margin_top": 8
+      "margin_top": 8,
+      "band": 1
      },
      "flow": true,
      "size": 15,
@@ -4131,7 +4152,8 @@
      "indent": 0,
      "para_indent": 30,
      "align": "justify",
-     "paper_min": 90
+     "paper_min": 50,
+     "bottom": 5
     },
     {
      "id": "R",
@@ -4165,7 +4187,9 @@
        ]
       ],
       "fit": true,
-      "margin_top": 8
+      "margin_top": 8,
+      "band": 1,
+      "margin": 8
      },
      "flow": true,
      "size": 15,
@@ -4174,9 +4198,11 @@
      "indent": 30,
      "para_indent": 30,
      "align": "justify",
-     "paper_min": 90
+     "paper_min": 50
     }
-   ]
+   ],
+   "fill": "lama",
+   "grain": 0
   },
   "kstory05": {
    "what": "book 'The Sick Man of Europe', open at the Firebird story",
@@ -4225,7 +4251,8 @@
        ]
       ],
       "fit": true,
-      "margin_top": 8
+      "margin_top": 8,
+      "band": 1
      },
      "flow": true,
      "size": 15,
@@ -4234,7 +4261,8 @@
      "indent": 0,
      "para_indent": 30,
      "align": "justify",
-     "paper_min": 90
+     "paper_min": 50,
+     "bottom": 5
     },
     {
      "id": "R",
@@ -4268,7 +4296,9 @@
        ]
       ],
       "fit": true,
-      "margin_top": 8
+      "margin_top": 8,
+      "band": 1,
+      "margin": 8
      },
      "flow": true,
      "size": 15,
@@ -4277,9 +4307,19 @@
      "indent": 0,
      "para_indent": 30,
      "align": "justify",
-     "paper_min": 90
+     "paper_min": 50,
+     "erase": [
+      [
+       242,
+       153,
+       252,
+       376
+      ]
+     ]
     }
-   ]
+   ],
+   "fill": "lama",
+   "grain": 0
   },
   "kstory06": {
    "what": "book 'The Sick Man of Europe', open at the Firebird story",
@@ -4328,7 +4368,12 @@
        ]
       ],
       "fit": true,
-      "margin_top": 8
+      "margin_top": 8,
+      "band": 1,
+      "inset": [
+       5,
+       0
+      ]
      },
      "flow": true,
      "size": 15,
@@ -4337,7 +4382,16 @@
      "indent": 0,
      "para_indent": 30,
      "align": "justify",
-     "paper_min": 90
+     "paper_min": 50,
+     "bottom": 5,
+     "erase": [
+      [
+       40,
+       336,
+       56,
+       384
+      ]
+     ]
     },
     {
      "id": "R",
@@ -4372,7 +4426,8 @@
       ],
       "fit": true,
       "margin_top": 8,
-      "margin": 7
+      "margin": 8,
+      "band": 1
      },
      "flow": true,
      "size": 15,
@@ -4381,9 +4436,19 @@
      "indent": 0,
      "para_indent": 30,
      "align": "justify",
-     "paper_min": 90
+     "paper_min": 50,
+     "erase": [
+      [
+       243,
+       153,
+       253,
+       376
+      ]
+     ]
     }
-   ]
+   ],
+   "fill": "lama",
+   "grain": 0
   },
   "kstory07": {
    "what": "book 'The Sick Man of Europe', open at the Firebird story",
@@ -4432,7 +4497,8 @@
        ]
       ],
       "fit": true,
-      "margin_top": 8
+      "margin_top": 8,
+      "band": 1
      },
      "flow": true,
      "size": 15,
@@ -4441,9 +4507,12 @@
      "indent": 0,
      "para_indent": 30,
      "align": "justify",
-     "paper_min": 90
+     "paper_min": 50,
+     "bottom": 5
     }
-   ]
+   ],
+   "fill": "lama",
+   "grain": 0
   },
   "pass1": {
    "what": "conductor's report and passenger list, green sleeping car",
@@ -4451,9 +4520,9 @@
    "style": "type",
    "font": "NotoSerifSC[wght].ttf",
    "ink": [
-    16,
-    16,
-    14
+    10,
+    10,
+    8
    ],
    "thresh": 0.06,
    "kernel": 11,
@@ -4469,16 +4538,17 @@
      ],
      "lines": [
       [
-       15,
+       14,
        60,
        420
       ]
      ],
-     "size": 12,
+     "size": 14,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 900,
      "align": "center",
-     "bold": 0.0
+     "bold": 0.0,
+     "spread": 0.9
     },
     {
      "id": "h2",
@@ -4490,16 +4560,17 @@
      ],
      "lines": [
       [
-       25,
+       26,
        100,
        380
       ]
      ],
      "size": 8,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 900,
      "align": "center",
-     "bold": 0.0
+     "bold": 0.0,
+     "spread": 0.5
     },
     {
      "id": "h3",
@@ -4516,11 +4587,12 @@
        360
       ]
      ],
-     "size": 12,
+     "size": 14,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 900,
      "align": "center",
-     "bold": 0.0
+     "bold": 0.0,
+     "spread": 0.55
     },
     {
      "id": "f1",
@@ -4536,9 +4608,9 @@
        88
       ]
      ],
-     "size": 10,
+     "size": 12,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 800,
      "bold": 0.0
     },
     {
@@ -4555,11 +4627,10 @@
        220
       ]
      ],
-     "size": 10,
+     "size": 12,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
-     "bold": 0.0,
-     "fill": "close"
+     "weight": 800,
+     "bold": 0.0
     },
     {
      "id": "f3",
@@ -4575,9 +4646,9 @@
        66
       ]
      ],
-     "size": 10,
+     "size": 12,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 800,
      "bold": 0.0
     },
     {
@@ -4594,11 +4665,10 @@
        216
       ]
      ],
-     "size": 10,
+     "size": 12,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
-     "bold": 0.0,
-     "fill": "close"
+     "weight": 800,
+     "bold": 0.0
     },
     {
      "id": "f5",
@@ -4614,9 +4684,9 @@
        66
       ]
      ],
-     "size": 10,
+     "size": 12,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 800,
      "bold": 0.0
     },
     {
@@ -4633,9 +4703,9 @@
        216
       ]
      ],
-     "size": 10,
+     "size": 12,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 800,
      "bold": 0.0
     },
     {
@@ -4652,9 +4722,9 @@
        66
       ]
      ],
-     "size": 10,
+     "size": 12,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 800,
      "bold": 0.0
     },
     {
@@ -4671,9 +4741,9 @@
        221
       ]
      ],
-     "size": 10,
+     "size": 12,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 800,
      "bold": 0.0
     },
     {
@@ -4691,11 +4761,12 @@
        330
       ]
      ],
-     "size": 12,
+     "size": 14,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 900,
      "align": "center",
-     "bold": 0.0
+     "bold": 0.0,
+     "spread": 0.4
     },
     {
      "id": "c1",
@@ -4711,9 +4782,9 @@
        78
       ]
      ],
-     "size": 10,
+     "size": 12,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 800,
      "bold": 0.0
     },
     {
@@ -4730,9 +4801,9 @@
        232
       ]
      ],
-     "size": 10,
+     "size": 12,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 800,
      "bold": 0.0
     },
     {
@@ -4749,9 +4820,9 @@
        356
       ]
      ],
-     "size": 10,
+     "size": 12,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 800,
      "bold": 0.0
     },
     {
@@ -4780,7 +4851,7 @@
        49
       ]
      ],
-     "size": 10
+     "size": 12
     },
     {
      "id": "n2",
@@ -4796,7 +4867,7 @@
        49
       ]
      ],
-     "size": 10
+     "size": 12
     },
     {
      "id": "a1",
@@ -4824,7 +4895,7 @@
        223
       ]
      ],
-     "size": 10
+     "size": 12
     },
     {
      "id": "a2",
@@ -4840,7 +4911,7 @@
        223
       ]
      ],
-     "size": 10
+     "size": 12
     },
     {
      "id": "t1",
@@ -4868,7 +4939,7 @@
        334
       ]
      ],
-     "size": 10
+     "size": 12
     },
     {
      "id": "t2",
@@ -4884,7 +4955,7 @@
        334
       ]
      ],
-     "size": 10
+     "size": 12
     },
     {
      "id": "o0",
@@ -4901,11 +4972,12 @@
        300
       ]
      ],
-     "size": 12,
+     "size": 14,
      "font": "NotoSansSC[wght].ttf",
-     "weight": 700,
+     "weight": 900,
      "align": "center",
-     "bold": 0.0
+     "bold": 0.0,
+     "spread": 0.4
     },
     {
      "id": "o1",
@@ -4921,7 +4993,7 @@
        53
       ]
      ],
-     "size": 10,
+     "size": 12,
      "keep_lines": 30
     },
     {
@@ -4938,7 +5010,7 @@
        334
       ]
      ],
-     "size": 10,
+     "size": 12,
      "keep_lines": 30
     },
     {
@@ -4955,13 +5027,13 @@
        49
       ]
      ],
-     "size": 10,
+     "size": 12,
      "keep_lines": 30
     }
    ],
    "bold": 0.0,
-   "weight": 700,
-   "fill": "telea",
+   "weight": 800,
+   "fill": "lama",
    "paper_min": 30
   },
   "pass2": {
@@ -6016,7 +6088,7 @@
      ],
      "poly": [
       [
-       236,
+       231,
        150
       ],
       [
@@ -6028,25 +6100,37 @@
        376
       ],
       [
-       249,
-       382
+       273,
+       392
+      ],
+      [
+       264,
+       370
+      ],
+      [
+       256,
+       352
       ],
       [
        248,
-       350
+       332
       ],
       [
-       243,
-       320
+       239,
+       311
       ],
       [
-       236,
-       280
+       233,
+       297
+      ],
+      [
+       231,
+       288
       ]
      ],
      "clip": [
       [
-       236,
+       231,
        150
       ],
       [
@@ -6058,20 +6142,32 @@
        376
       ],
       [
-       249,
-       382
+       277,
+       392
       ],
       [
-       248,
-       350
+       268,
+       370
+      ],
+      [
+       260,
+       352
+      ],
+      [
+       252,
+       332
       ],
       [
        243,
-       320
+       311
       ],
       [
-       236,
-       280
+       237,
+       297
+      ],
+      [
+       234,
+       288
       ]
      ],
      "ink": [
@@ -6079,11 +6175,33 @@
       9,
       8
      ],
-     "thicken": 3,
-     "crisp": 0.75,
-     "paper_min": 90
+     "thicken": 2,
+     "crisp": 0.9,
+     "paper_min": 60,
+     "inset": 0,
+     "erase": [
+      [
+       246,
+       328,
+       251,
+       335
+      ],
+      [
+       252,
+       343,
+       257,
+       350
+      ],
+      [
+       254,
+       353,
+       260,
+       360
+      ]
+     ]
     }
-   ]
+   ],
+   "fill": "lama"
   },
   "rebjrn03": {
    "what": "Rebecca's journal falling open on its first page (animation frame)",
@@ -6357,11 +6475,12 @@
       9,
       8
      ],
-     "thicken": 3,
-     "crisp": 0.75,
-     "paper_min": 90
+     "thicken": 2,
+     "crisp": 0.9,
+     "paper_min": 60
     }
-   ]
+   ],
+   "fill": "lama"
   },
   "rebjrn06": {
    "what": "page of Rebecca's journal",
@@ -8283,11 +8402,11 @@
    "style": "print",
    "font": "NotoSerifSC[wght].ttf",
    "ink": [
-    34,
-    30,
-    30
+    26,
+    22,
+    22
    ],
-   "bold": 0.15,
+   "bold": 0,
    "thresh": 0.12,
    "kernel": 11,
    "grow": 1,
@@ -8307,9 +8426,11 @@
        440
       ]
      ],
-     "size": 13,
+     "size": 15,
      "align": "center",
-     "thresh": 0.07
+     "thresh": 0.07,
+     "weight": 800,
+     "spread": 0.2
     },
     {
      "id": "02",
@@ -8321,14 +8442,15 @@
      ],
      "lines": [
       [
-       38.5,
+       40,
        40,
        440
       ]
      ],
-     "size": 11,
+     "size": 12,
      "align": "center",
-     "thresh": 0.07
+     "thresh": 0.07,
+     "weight": 700
     },
     {
      "id": "03",
@@ -8360,7 +8482,9 @@
        53
       ]
      ],
-     "size": 11
+     "size": 12,
+     "font": "NotoSansSC[wght].ttf",
+     "weight": 600
     },
     {
      "id": "04",
@@ -8372,14 +8496,15 @@
      ],
      "lines": [
       [
-       136,
+       134,
        150,
        330
       ]
      ],
-     "size": 15,
+     "size": 18,
      "align": "center",
-     "weight": 600
+     "weight": 700,
+     "spread": 0.25
     },
     {
      "id": "05",
@@ -8443,14 +8568,17 @@
        22
       ]
      ],
-     "size": 10,
+     "size": 11,
      "leader": {
       "origin": 1.0,
       "step": 6.25,
       "to": 189,
-      "r": 0.75,
-      "dy": 3
-     }
+      "r": 0.55,
+      "dy": 3,
+      "gap": 5
+     },
+     "font": "NotoSansSC[wght].ttf",
+     "weight": 700
     },
     {
      "id": "06",
@@ -8506,14 +8634,17 @@
        22
       ]
      ],
-     "size": 10,
+     "size": 11,
      "leader": {
       "origin": 1.0,
       "step": 6.25,
       "to": 189,
-      "r": 0.75,
-      "dy": 3
-     }
+      "r": 0.55,
+      "dy": 3,
+      "gap": 5
+     },
+     "font": "NotoSansSC[wght].ttf",
+     "weight": 700
     },
     {
      "id": "07",
@@ -8577,7 +8708,9 @@
        196
       ]
      ],
-     "size": 10
+     "size": 11,
+     "font": "NotoSansSC[wght].ttf",
+     "weight": 500
     },
     {
      "id": "08",
@@ -8633,7 +8766,9 @@
        196
       ]
      ],
-     "size": 10
+     "size": 11,
+     "font": "NotoSansSC[wght].ttf",
+     "weight": 500
     },
     {
      "id": "09",
@@ -8649,7 +8784,9 @@
        336
       ]
      ],
-     "size": 10
+     "size": 11,
+     "font": "NotoSansSC[wght].ttf",
+     "weight": 500
     },
     {
      "id": "10",
@@ -8665,7 +8802,9 @@
        336
       ]
      ],
-     "size": 10
+     "size": 11,
+     "font": "NotoSansSC[wght].ttf",
+     "weight": 500
     },
     {
      "id": "11",
@@ -8681,10 +8820,14 @@
        336
       ]
      ],
-     "size": 10
+     "size": 11,
+     "font": "NotoSansSC[wght].ttf",
+     "weight": 500
     }
    ],
-   "weight": 500
+   "weight": 500,
+   "fill": "lama",
+   "paper_min": 45
   }
  }
 }
