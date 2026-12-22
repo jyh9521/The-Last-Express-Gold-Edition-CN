@@ -82,7 +82,9 @@ def main():
             body.append(f'<section id="{html.escape(n)}"><h3>{html.escape(n)}'
                         f'<small>{html.escape(what)}</small></h3><div class="pair">'
                         f'<figure><img loading="lazy" src="{o}"><figcaption>原版</figcaption></figure>'
-                        f'<figure><img loading="lazy" src="{p}"><figcaption>汉化版</figcaption></figure></div></section>')
+                        f'<figure><img loading="lazy" src="{p}"><figcaption>汉化版</figcaption></figure></div>'
+                        f'<div class="verdict"><button class="ok">通过</button><button class="bad">不通过</button>'
+                        f'<textarea placeholder="意见（选填）"></textarea></div></section>')
     doc = f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>《最后的快车：黄金版》图片汉化对照</title>
@@ -101,10 +103,37 @@ img{{width:100%;height:auto;display:block;image-rendering:auto}}
 body.pix img{{image-rendering:pixelated}}
 figcaption{{font-size:12px;color:#999;padding:2px 4px;background:#1b1b1d}}
 @media (max-width:700px){{.pair{{grid-template-columns:1fr}}}}
+.verdict{{display:flex;gap:8px;align-items:flex-start;margin-top:6px}}
+.verdict button{{padding:5px 14px;border:1px solid #555;background:#2a2a2c;color:#ddd;border-radius:4px;cursor:pointer;font:inherit}}
+section.pass .ok{{background:#1f6f3a;border-color:#2e9a52;color:#fff}}
+section.fail .bad{{background:#8a2525;border-color:#c33;color:#fff}}
+section.pass h3::after{{content:" ✓ 通过";color:#5c5}} section.fail h3::after{{content:" ✗ 不通过";color:#e66}}
+.verdict textarea{{flex:1;min-height:34px;background:#111;color:#ddd;border:1px solid #444;border-radius:4px;font:inherit;padding:5px;resize:vertical}}
+#stat{{margin-left:8px;color:#ccc}} header button,header select{{font:inherit;margin-left:8px}}
+body.only-todo section.pass,body.only-fail section.pass,body.only-fail section:not(.fail){{display:none}}
 </style></head><body>
 <header><h1>《最后的快车：黄金版》图片汉化对照</h1><nav>{''.join(nav)}
-<label><input type="checkbox" onchange="document.body.classList.toggle('pix',this.checked)">放大时不平滑</label></nav></header>
-<main>{''.join(body)}</main></body></html>"""
+<label><input type="checkbox" onchange="document.body.classList.toggle('pix',this.checked)">放大时不平滑</label></nav>
+<div><span id="stat"></span><select id="show"><option value="">显示全部</option><option value="only-todo">只看未通过的</option><option value="only-fail">只看不通过</option></select>
+<button id="export">导出审阅结果</button><button id="clear">清空全部</button></div></header>
+<main>{''.join(body)}</main>
+<script>
+const KEY='tle-review', st=JSON.parse(localStorage.getItem(KEY)||'{{}}');
+const secs=[...document.querySelectorAll('main section')];
+function save(){{localStorage.setItem(KEY,JSON.stringify(st));stat();}}
+function paint(s){{const r=st[s.id]||{{}};s.classList.toggle('pass',r.v==='pass');s.classList.toggle('fail',r.v==='fail');}}
+function stat(){{let p=0,f=0;secs.forEach(s=>{{const v=(st[s.id]||{{}}).v;if(v==='pass')p++;else if(v==='fail')f++;}});
+ document.getElementById('stat').textContent=`共 ${{secs.length}} 张：通过 ${{p}}，不通过 ${{f}}，未审 ${{secs.length-p-f}}`;}}
+secs.forEach(s=>{{const r=st[s.id]||{{}},t=s.querySelector('textarea');t.value=r.note||'';paint(s);
+ const set=v=>{{st[s.id]=Object.assign(st[s.id]||{{}},{{v:(st[s.id]||{{}}).v===v?'':v}});paint(s);save();}};
+ s.querySelector('.ok').onclick=()=>set('pass');s.querySelector('.bad').onclick=()=>set('fail');
+ t.oninput=()=>{{st[s.id]=Object.assign(st[s.id]||{{}},{{note:t.value}});paint(s);save();}};}});
+document.getElementById('show').onchange=e=>{{document.body.classList.remove('only-todo','only-fail');if(e.target.value)document.body.classList.add(e.target.value);}};
+document.getElementById('export').onclick=()=>{{const out=secs.map(s=>({{image:s.id,verdict:(st[s.id]||{{}}).v||'',note:(st[s.id]||{{}}).note||''}})).filter(x=>x.verdict||x.note);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{{type:'application/json'}}));a.download='tle-review.json';a.click();}};
+document.getElementById('clear').onclick=()=>{{if(confirm('清空全部审阅结果？')){{for(const k in st)delete st[k];save();secs.forEach(s=>{{paint(s);s.querySelector('textarea').value='';}});}}}};
+stat();
+</script></body></html>"""
     (OUT / 'index.html').write_text(doc, encoding='utf-8')
     print(f'{OUT / "index.html"}: {sum(len(v) for v in groups.values())} pictures')
 
