@@ -3,9 +3,11 @@
  "papers": {
   "f2": {
    "body": {
-    "size": 17,
-    "min_lead": 1.25,
-    "max_lead": 1.65
+    "size": 19,
+    "small_size": 16.5,
+    "small_below": 15,
+    "min_lead": 1.1,
+    "max_lead": 1.5
    },
    "hrules": [
     [11, -1, 2168, 5],
@@ -119,7 +121,7 @@
     ]
    },
    "items": [
-    {"id": "c1-000", "kind": "sub", "rect": [11, -29, 350, -7], "n": 1, "line_h": 22, "align": "left", "size": 14},
+    {"id": "c1-000", "kind": "sub", "rect": [11, -29, 350, -7], "n": 1, "line_h": 22, "align": "left", "size": 20},
     {"id": "c1-001", "kind": "title", "rect": [11, 62, 350, 143], "n": 2, "line_h": 37, "mast_dy": -19.8},
     {"id": "c1-002", "kind": "sub", "rect": [11, 202, 350, 244], "n": 2, "line_h": 16},
     {"id": "c1-003", "kind": "sub", "rect": [11, 302, 350, 316], "n": 1, "line_h": 14},
@@ -176,7 +178,7 @@
     {"id": "c2-025", "kind": "body", "rect": [375, 2739, 714, 2852], "n": 6, "line_h": 13},
     {"id": "c2-026", "kind": "body", "rect": [375, 2858, 714, 2935], "n": 4, "line_h": 17},
     {"id": "c2-027", "kind": "body", "rect": [375, 2940, 714, 3037], "n": 5, "line_h": 17},
-    {"id": "c3-000", "kind": "sub", "rect": [875, -29, 1316, -7], "n": 1, "line_h": 21, "size": 15, "force": true},
+    {"id": "c3-000", "kind": "sub", "rect": [875, -29, 1316, -7], "n": 1, "line_h": 21, "size": 20, "force": true},
     {"id": "c3-001", "kind": "head", "rect": [738, 51, 1077, 69], "n": 1, "line_h": 18},
     {"id": "c3-002", "kind": "sub", "rect": [738, 162, 1077, 201], "n": 2, "line_h": 15},
     {"id": "c3-003", "kind": "sub", "rect": [738, 270, 1077, 285], "n": 1, "line_h": 15},
@@ -266,9 +268,11 @@
    "lama": ["s2c4a"],
    "lama_add": {"s2c4a": [[311, 350, 327, 368]]},
    "body": {
-    "size": 17,
-    "min_lead": 1.25,
-    "max_lead": 1.65
+    "size": 19,
+    "small_size": 16.5,
+    "small_below": 15,
+    "min_lead": 1.1,
+    "max_lead": 1.5
    },
    "hrules": [
     [10, -1, 1113, 5],
@@ -385,7 +389,7 @@
     ]
    },
    "items": [
-    {"id": "c1-000", "kind": "sub", "rect": [3, -29, 338, -7], "n": 1, "line_h": 22, "align": "left", "size": 14, "mast_dy": 15.4},
+    {"id": "c1-000", "kind": "sub", "rect": [3, -29, 338, -7], "n": 1, "line_h": 22, "align": "left", "size": 20, "mast_dy": 15.4},
     {"id": "c1-001", "kind": "title", "rect": [3, 57, 338, 138], "n": 2, "line_h": 37},
     {"id": "c1-002", "kind": "head", "rect": [3, 214, 338, 273], "n": 2, "line_h": 23},
     {"id": "c1-003", "kind": "head", "rect": [3, 354, 338, 371], "n": 1, "line_h": 17},
@@ -440,7 +444,7 @@
     {"id": "c2-024", "kind": "sub", "rect": [372, 2961, 711, 2975], "n": 1, "line_h": 14},
     {"id": "c2-025", "kind": "body", "rect": [372, 2985, 711, 3101], "n": 6, "line_h": 17},
     {"id": "c2-026", "kind": "body", "rect": [372, 3105, 711, 3162], "n": 3, "line_h": 17},
-    {"id": "c3-000", "kind": "sub", "rect": [875, -29, 1436, -7], "n": 1, "line_h": 21, "size": 15, "force": true, "mast_dy": 15.4},
+    {"id": "c3-000", "kind": "sub", "rect": [875, -29, 1436, -7], "n": 1, "line_h": 21, "size": 20, "force": true, "mast_dy": 15.4},
     {"id": "c3-001", "kind": "head", "rect": [738, 40, 1077, 94], "n": 2, "line_h": 22},
     {"id": "c3-002", "kind": "head", "rect": [738, 175, 1077, 218], "n": 2, "line_h": 17},
     {"id": "c3-004", "kind": "sub", "rect": [738, 298, 1077, 314], "n": 1, "line_h": 16},

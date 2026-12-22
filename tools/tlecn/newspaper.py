@@ -27,10 +27,12 @@ SCHEMA = 'tle-news-layout-1'
 
 KINDS = {
     # kind: (font file, weight, size relative to the English line height, centred)
-    'title': ('NotoSerifSC[wght].ttf', 500, 0.9, True),
-    'head': ('NotoSerifSC[wght].ttf', 800, 1.12, True),
-    'sub': ('NotoSerifSC[wght].ttf', 700, 1.12, True),
-    'small': ('NotoSerifSC[wght].ttf', 700, 1.12, True),
+    # (a line of capitals is as tall as its letters; a Chinese character of the same size
+    # looks smaller, so headings are set larger than the English line)
+    'title': ('NotoSerifSC[wght].ttf', 600, 1.05, True),
+    'head': ('NotoSerifSC[wght].ttf', 900, 1.4, True),
+    'sub': ('NotoSerifSC[wght].ttf', 800, 1.35, True),
+    'small': ('NotoSerifSC[wght].ttf', 700, 1.3, True),
     'body': ('NotoSerifSC[wght].ttf', 500, None, False),
     'line': ('NotoSerifSC[wght].ttf', 500, None, False),
     # the column headings of the front page are set in a bold grotesque
@@ -41,6 +43,8 @@ KINDS = {
     # `vertical`, letter-spaced along the line when `spread`
     'label': ('NotoSansSC[wght].ttf', 500, None, True),
 }
+# headings are letter-spaced a little, as lines of capitals are (in sizes)
+TRACK = {'head': 0.08, 'sub': 0.06, 'title': 0.04}
 SERIF = 'NotoSerifSC[wght].ttf'
 TOKEN = re.compile(r'[A-Za-z0-9][A-Za-z0-9.,:%/\'’-]*|\s|.', re.S)
 NO_START = '，。、；：！？”’）》」』…—·%'
@@ -216,6 +220,81 @@ def poly_mask(shape, polys):
     return m.astype(bool)
 
 
+def body_groups(paper, texts, where=None):
+    """The running text of a page as groups of paragraphs that follow one another down a
+    column with nothing between them (no heading, no rule): each group is set as one
+    stretch, so every paragraph on the page has the same size and a group has one line
+    pitch. Returns [{'items', 'size', 'lead', 'lines': [wrapped lines per item], 'top'}];
+    `fit` is the pitch (in sizes) the group would need to fill its room exactly."""
+    body = paper.get('body', {'size': 15, 'min_lead': 1.2, 'max_lead': 1.75})
+    S = 2
+    groups, cur = [], []
+
+    def alone(it):
+        return it['kind'] != 'body' or it.get('align') or it.get('dropcap') or 'size' in it
+
+    def size_of(it):
+        # the reports set in smaller type in English (`small_below`: their line height)
+        # get the page's smaller size
+        if it['kind'] != 'body':
+            return it.get('size', min(body['size'], it.get('line_h', 99) + 1))
+        small = it.get('line_h', 99) <= body.get('small_below', 0)
+        return it.get('size', body.get('small_size', body['size']) if small else body['size'])
+
+    def ruled(a, b):
+        return any(a['rect'][3] - 3 <= (r[1] + r[3]) / 2 <= b['rect'][1] + 3 and r[0] < b['rect'][2]
+                   and r[2] > b['rect'][0] for r in paper.get('hrules', ()))
+
+    for it in paper['items']:
+        if it['kind'] not in ('body', 'line') or not texts.get(it['id']) or it.get('where', where) != where:
+            if it['kind'] not in ('label',) and cur:
+                groups.append(cur)
+                cur = []
+            continue
+        prev = cur[-1] if cur else None
+        if prev and not alone(it) and not alone(prev) and it['rect'][0] == prev['rect'][0] \
+                and it['rect'][2] == prev['rect'][2] and size_of(it) == size_of(prev) and 0 <= it['rect'][1] - prev['rect'][3] < 30 \
+                and not ruled(prev, it):
+            cur.append(it)
+        else:
+            if cur:
+                groups.append(cur)
+            cur = [it]
+    if cur:
+        groups.append(cur)
+    out = []
+    for g in groups:
+        kind = g[0]['kind']
+        fname, weight = KINDS[kind][0], g[0].get('weight', KINDS[kind][1])
+        # (a signature or date line keeps the size of its English line)
+        size = size_of(g[0])
+        size0 = size
+        h = g[-1]['rect'][3] - g[0]['rect'][1]
+        lo = body.get('min_lead', 1.2) if kind == 'body' else 1.0
+        hi = g[0].get('max_lead', body.get('max_lead', 1.75))
+        fit = None
+        while True:
+            font = _font(fname, size * S, weight)
+            lines = []
+            for it in g:
+                text = texts[it['id']]
+                rx0, _ry0, rx1, _ry1 = it['rect']
+                indent = it.get('indent', 2 if kind == 'body' else 0) * size * S
+                capw = 2.35 * size * S if it.get('dropcap') else 0
+                lines.append(wrap(text[1:] if it.get('dropcap') else text, font, (rx1 - rx0) * S, indent,
+                                  (capw, capw) if capw else ()))
+            n = sum(len(x) for x in lines)
+            need = (h - size) / (n - 1) / size if n > 1 else hi
+            fit = need if fit is None else fit
+            # (a pitch a few pixels short is kept: the last line then hangs that much lower)
+            if n == 1 or need >= lo or (lo - need) * size * (n - 1) <= 8 or size <= 9:
+                break
+            size -= 0.5     # too much text for the room even at the closest pitch
+        out.append({'items': g, 'size': size, 'lead': size * min(max(need, lo), hi), 'lines': lines,
+                    'font': font, 'fit': fit, 'shrunk': size != size0})
+    return out
+
+
 def page_canvas(paper, texts, where=None):
     """Coverage (0..1) of the Chinese for the whole page, page pixels, plus its origin.
     An item with `where` ('slices' or 'views') is drawn only on the canvas for those images
@@ -227,6 +306,33 @@ def page_canvas(paper, texts, where=None):
     canvas = Image.new('L', ((x1 - x0) * S, (y1 - y0) * S), 0)
     d = ImageDraw.Draw(canvas)
     body = paper.get('body', {'size': 15, 'min_lead': 1.2, 'max_lead': 1.75})
+    for grp in body_groups(paper, texts, where):
+        g, size, lead, font = grp['items'], grp['size'], grp['lead'], grp['font']
+        mdy = g[0].get('mast_dy', 0) if where == 'views' else 0
+        top = g[0]['rect'][1] + mdy + g[0].get('dy', 0)
+        row = 0
+        for it, lines in zip(g, grp['lines']):
+            rx0, _ry0, rx1, _ry1 = it['rect']
+            if it.get('align') == 'right':
+                for ln, last, ind in lines:
+                    w = font.getlength(ln)
+                    d.text((rx1 * S - w - x0 * S, (top + row * lead - y0) * S - font.size * 0.12), ln, font=font, fill=255)
+                    row += 1
+                continue
+            first = row
+            for ln, last, ind in lines:
+                draw_justified(d, (rx0 - x0) * S + ind, (top + row * lead - y0) * S - font.size * 0.12,
+                               ln, font, (rx1 - rx0) * S - ind, last or it.get('ragged', False))
+                row += 1
+            if it.get('dropcap'):
+                # a two-line initial, like the English ads': its top on the first line's,
+                # its foot on the second line's
+                ch = (lead + size) * 0.96
+                cfont = _font(KINDS[it['kind']][0], round(ch * S), it.get('cap_weight', 700))
+                cap = texts[it['id']][0]
+                bb = cfont.getbbox(cap)
+                d.text(((rx0 - x0) * S - bb[0], (top + first * lead - y0) * S - bb[1] + size * S * 0.02), cap,
+                       font=cfont, fill=255)
     for it in paper['items']:
         text = texts.get(it['id'])
         if not text or it.get('where', where) != where:
@@ -245,36 +351,6 @@ def page_canvas(paper, texts, where=None):
         rx0, ry0, rx1, ry1 = it['rect']
         ry0, ry1 = ry0 + mdy, ry1 + mdy
         if kind in ('body', 'line'):
-            size = it.get('size', body['size'])
-            cap, body_text = (text[0], text[1:]) if it.get('dropcap') else (None, text)
-            while True:
-                font = _font(fname, size * S, weight)
-                indent = it.get('indent', 2 if kind == 'body' else 0) * size * S
-                capw = 2.35 * size * S if cap else 0
-                lines = wrap(body_text, font, (rx1 - rx0) * S, indent, (capw, capw) if cap else ())
-                n = len(lines)
-                h = ry1 - ry0
-                lead = (h - size) / (n - 1) if n > 1 else size
-                if n == 1 or lead >= size * body.get('min_lead', 1.2) or size <= 9:
-                    break
-                size -= 0.5
-            lead = min(lead, size * it.get('max_lead', body.get('max_lead', 1.75)))
-            top = ry0 + it.get('dy', 0)
-            if it.get('align') == 'right':
-                for i, (ln, last, ind) in enumerate(lines):
-                    w = font.getlength(ln)
-                    d.text((rx1 * S - w - x0 * S, (top + i * lead - y0) * S - font.size * 0.12), ln, font=font, fill=255)
-                continue
-            for i, (ln, last, ind) in enumerate(lines):
-                draw_justified(d, (rx0 - x0) * S + ind, (top + i * lead - y0) * S - font.size * 0.12,
-                               ln, font, (rx1 - rx0) * S - ind, last or it.get('ragged', False))
-            if cap:
-                # a two-line initial, like the English ads': its top on the first line's,
-                # its foot on the second line's
-                ch = (lead + size) * 0.96
-                cfont = _font(fname, round(ch * S), it.get('cap_weight', 700))
-                bb = cfont.getbbox(cap)
-                d.text(((rx0 - x0) * S - bb[0], (top - y0) * S - bb[1] + size * S * 0.02), cap, font=cfont, fill=255)
             continue
         # headings: lines centred on the item, each at the English line height
         lines = text.split('\n')
@@ -283,12 +359,21 @@ def page_canvas(paper, texts, where=None):
         pitch = it.get('pitch', (ry1 - ry0) / max(1, it.get('n', 1)))
         if len(lines) > 1 and it.get('n', 1) == 1:
             pitch = max(sizes) * 1.3
+        track = it.get('track', TRACK.get(kind, 0))
+        if 'size' not in it and 'sizes' not in it and kind != 'mast':
+            # as large as the kind asks, but inside the column and clear of the next line
+            longest = max(len(ln) for ln in lines)
+            fit_w = (rx1 - rx0) * 0.96 / max(1.0, longest * (1 + track) - track)
+            sizes = [min(sizes[0], fit_w)] * len(lines)
+            if len(lines) > 1:
+                pitch = max(pitch, sizes[0] * 1.12)
         # vertically: the block of Chinese lines centred on the English block
         total = pitch * (len(lines) - 1)
         cy = (ry0 + ry1) / 2 - total / 2 + it.get('dy', 0)
         for i, ln in enumerate(lines):
             font = _font(fname, round(sizes[min(i, len(sizes) - 1)] * S), weight)
-            w = font.getlength(ln)
+            gap = track * font.size
+            w = font.getlength(ln) + gap * (len(ln) - 1)
             if it.get('align') == 'right':
                 x = (rx1 - x0) * S - w
             elif centred and it.get('align') != 'left':
@@ -298,7 +383,12 @@ def page_canvas(paper, texts, where=None):
             ty = (cy + i * pitch - y0) * S
             bb = font.getbbox('国')
             stroke = round(it.get('stroke', 0) * S)
-            d.text((x, ty - (bb[1] + bb[3]) / 2), ln, font=font, fill=255, stroke_width=stroke, stroke_fill=255)
+            if gap:
+                for ch in ln:
+                    d.text((x, ty - (bb[1] + bb[3]) / 2), ch, font=font, fill=255, stroke_width=stroke, stroke_fill=255)
+                    x += font.getlength(ch) + gap
+            else:
+                d.text((x, ty - (bb[1] + bb[3]) / 2), ln, font=font, fill=255, stroke_width=stroke, stroke_fill=255)
     a = np.asarray(canvas, np.float32) / 255
     import cv2
     a = cv2.resize(a, ((x1 - x0), (y1 - y0)), interpolation=cv2.INTER_AREA)

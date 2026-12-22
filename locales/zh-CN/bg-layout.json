@@ -441,6 +441,12 @@
      420,
      205,
      452
+    ],
+    [
+     200,
+     356,
+     235,
+     370
     ]
    ],
    "blocks": [
@@ -826,7 +832,7 @@
        300
       ]
      ],
-     "size": 20,
+     "size": 26,
      "align": "center"
     },
     {
@@ -895,9 +901,26 @@
        88
       ]
      ],
-     "size": 17
+     "size": 22,
+     "ends": [
+      398,
+      174,
+      383,
+      171,
+      409,
+      130,
+      250,
+      390,
+      417,
+      410,
+      242,
+      407,
+      399,
+      230
+     ]
     }
-   ]
+   ],
+   "spread": 0.18
   },
   "fbpoem02": {
    "what": "The Firebird, page 2",
@@ -991,9 +1014,27 @@
        88
       ]
      ],
-     "size": 17
+     "size": 22,
+     "ends": [
+      385,
+      238,
+      389,
+      127,
+      388,
+      336,
+      387,
+      207,
+      398,
+      290,
+      391,
+      273,
+      407,
+      359,
+      220
+     ]
     }
-   ]
+   ],
+   "spread": 0.18
   },
   "fbpoem03": {
    "what": "The Firebird, page 3",
@@ -1087,9 +1128,27 @@
        88
       ]
      ],
-     "size": 17
+     "size": 22,
+     "ends": [
+      385,
+      231,
+      400,
+      114,
+      388,
+      211,
+      389,
+      207,
+      378,
+      235,
+      380,
+      235,
+      426,
+      388,
+      249
+     ]
     }
-   ]
+   ],
+   "spread": 0.18
   },
   "fbpoem04": {
    "what": "The Firebird, page 4",
@@ -1175,12 +1234,28 @@
        46
       ]
      ],
-     "size": 17
+     "size": 22,
+     "ends": [
+      387,
+      245,
+      412,
+      369,
+      169,
+      401,
+      210,
+      383,
+      383,
+      146,
+      376,
+      210,
+      409
+     ]
     }
-   ]
+   ],
+   "spread": 0.18
   },
   "g2c026": {
-   "what": "enamel alarm plaque above the emergency handle (French and English); the English half",
+   "what": "enamel alarm plaque above the emergency handle, French on the left and English on the right",
    "role": "other",
    "style": "plain",
    "font": "NotoSansSC[wght].ttf",
@@ -1189,17 +1264,17 @@
    "kernel": 11,
    "grow": 1,
    "ink": [
-    16,
-    15,
-    14
+    34,
+    32,
+    30
    ],
    "blocks": [
     {
      "id": "01",
      "rect": [
-      121,
+      120,
       17,
-      203,
+      205,
       33
      ],
      "lines": [
@@ -1209,16 +1284,15 @@
        203
       ]
      ],
-     "size": 14,
-     "weight": 900,
+     "size": 16,
      "align": "center"
     },
     {
      "id": "02",
      "rect": [
-      121,
+      120,
       37,
-      203,
+      205,
       61
      ],
      "lines": [
@@ -1233,15 +1307,16 @@
        203
       ]
      ],
-     "size": 10,
-     "align": "center"
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
     },
     {
      "id": "03",
      "rect": [
-      121,
+      120,
       69,
-      204,
+      205,
       108
      ],
      "lines": [
@@ -1261,13 +1336,89 @@
        203
       ]
      ],
-     "size": 10,
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
+    },
+    {
+     "id": "04",
+     "rect": [
+      38,
+      20,
+      116,
+      36
+     ],
+     "lines": [
+      [
+       29,
+       36,
+       118
+      ]
+     ],
+     "size": 16,
      "align": "center"
+    },
+    {
+     "id": "05",
+     "rect": [
+      37,
+      39,
+      116,
+      75
+     ],
+     "lines": [
+      [
+       45,
+       36,
+       118
+      ],
+      [
+       57,
+       36,
+       118
+      ],
+      [
+       69,
+       36,
+       118
+      ]
+     ],
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
+    },
+    {
+     "id": "06",
+     "rect": [
+      37,
+      82,
+      116,
+      108
+     ],
+     "lines": [
+      [
+       89,
+       36,
+       118
+      ],
+      [
+       101,
+       36,
+       118
+      ]
+     ],
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
     }
-   ]
+   ],
+   "blur": 0.4,
+   "sharpen": 0.3,
+   "gamma": 0.9,
+   "xscale": 0.78
   },
   "g2c026p": {
-   "what": "enamel alarm plaque above the emergency handle (French and English); the English half",
+   "what": "enamel alarm plaque above the emergency handle, French on the left and English on the right",
    "role": "other",
    "style": "plain",
    "font": "NotoSansSC[wght].ttf",
@@ -1276,17 +1427,17 @@
    "kernel": 11,
    "grow": 1,
    "ink": [
-    16,
-    15,
-    14
+    34,
+    32,
+    30
    ],
    "blocks": [
     {
      "id": "01",
      "rect": [
-      121,
+      120,
       17,
-      203,
+      205,
       33
      ],
      "lines": [
@@ -1296,16 +1447,15 @@
        203
       ]
      ],
-     "size": 14,
-     "weight": 900,
+     "size": 16,
      "align": "center"
     },
     {
      "id": "02",
      "rect": [
-      121,
+      120,
       37,
-      203,
+      205,
       61
      ],
      "lines": [
@@ -1320,15 +1470,16 @@
        203
       ]
      ],
-     "size": 10,
-     "align": "center"
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
     },
     {
      "id": "03",
      "rect": [
-      121,
+      120,
       69,
-      204,
+      205,
       108
      ],
      "lines": [
@@ -1348,13 +1499,89 @@
        203
       ]
      ],
-     "size": 10,
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
+    },
+    {
+     "id": "04",
+     "rect": [
+      38,
+      20,
+      116,
+      36
+     ],
+     "lines": [
+      [
+       29,
+       36,
+       118
+      ]
+     ],
+     "size": 16,
      "align": "center"
+    },
+    {
+     "id": "05",
+     "rect": [
+      37,
+      39,
+      116,
+      75
+     ],
+     "lines": [
+      [
+       45,
+       36,
+       118
+      ],
+      [
+       57,
+       36,
+       118
+      ],
+      [
+       69,
+       36,
+       118
+      ]
+     ],
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
+    },
+    {
+     "id": "06",
+     "rect": [
+      37,
+      82,
+      116,
+      108
+     ],
+     "lines": [
+      [
+       89,
+       36,
+       118
+      ],
+      [
+       101,
+       36,
+       118
+      ]
+     ],
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
     }
-   ]
+   ],
+   "blur": 0.4,
+   "sharpen": 0.3,
+   "gamma": 0.9,
+   "xscale": 0.78
   },
   "g5c026": {
-   "what": "enamel alarm plaque above the emergency handle (French and English); the English half",
+   "what": "enamel alarm plaque above the emergency handle, French on the left and English on the right",
    "role": "other",
    "style": "plain",
    "font": "NotoSansSC[wght].ttf",
@@ -1363,17 +1590,17 @@
    "kernel": 11,
    "grow": 1,
    "ink": [
-    16,
-    15,
-    14
+    34,
+    32,
+    30
    ],
    "blocks": [
     {
      "id": "01",
      "rect": [
-      121,
+      120,
       17,
-      203,
+      205,
       33
      ],
      "lines": [
@@ -1383,16 +1610,15 @@
        203
       ]
      ],
-     "size": 14,
-     "weight": 900,
+     "size": 16,
      "align": "center"
     },
     {
      "id": "02",
      "rect": [
-      121,
+      120,
       37,
-      203,
+      205,
       61
      ],
      "lines": [
@@ -1407,15 +1633,16 @@
        203
       ]
      ],
-     "size": 10,
-     "align": "center"
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
     },
     {
      "id": "03",
      "rect": [
-      121,
+      120,
       69,
-      204,
+      205,
       108
      ],
      "lines": [
@@ -1435,13 +1662,89 @@
        203
       ]
      ],
-     "size": 10,
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
+    },
+    {
+     "id": "04",
+     "rect": [
+      38,
+      20,
+      116,
+      36
+     ],
+     "lines": [
+      [
+       29,
+       36,
+       118
+      ]
+     ],
+     "size": 16,
      "align": "center"
+    },
+    {
+     "id": "05",
+     "rect": [
+      37,
+      39,
+      116,
+      75
+     ],
+     "lines": [
+      [
+       45,
+       36,
+       118
+      ],
+      [
+       57,
+       36,
+       118
+      ],
+      [
+       69,
+       36,
+       118
+      ]
+     ],
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
+    },
+    {
+     "id": "06",
+     "rect": [
+      37,
+      82,
+      116,
+      108
+     ],
+     "lines": [
+      [
+       89,
+       36,
+       118
+      ],
+      [
+       101,
+       36,
+       118
+      ]
+     ],
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
     }
-   ]
+   ],
+   "blur": 0.4,
+   "sharpen": 0.3,
+   "gamma": 0.9,
+   "xscale": 0.78
   },
   "g5c026p": {
-   "what": "enamel alarm plaque above the emergency handle (French and English); the English half",
+   "what": "enamel alarm plaque above the emergency handle, French on the left and English on the right",
    "role": "other",
    "style": "plain",
    "font": "NotoSansSC[wght].ttf",
@@ -1450,17 +1753,17 @@
    "kernel": 11,
    "grow": 1,
    "ink": [
-    16,
-    15,
-    14
+    34,
+    32,
+    30
    ],
    "blocks": [
     {
      "id": "01",
      "rect": [
-      121,
+      120,
       17,
-      203,
+      205,
       33
      ],
      "lines": [
@@ -1470,16 +1773,15 @@
        203
       ]
      ],
-     "size": 14,
-     "weight": 900,
+     "size": 16,
      "align": "center"
     },
     {
      "id": "02",
      "rect": [
-      121,
+      120,
       37,
-      203,
+      205,
       61
      ],
      "lines": [
@@ -1494,15 +1796,16 @@
        203
       ]
      ],
-     "size": 10,
-     "align": "center"
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
     },
     {
      "id": "03",
      "rect": [
-      121,
+      120,
       69,
-      204,
+      205,
       108
      ],
      "lines": [
@@ -1522,10 +1825,86 @@
        203
       ]
      ],
-     "size": 10,
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
+    },
+    {
+     "id": "04",
+     "rect": [
+      38,
+      20,
+      116,
+      36
+     ],
+     "lines": [
+      [
+       29,
+       36,
+       118
+      ]
+     ],
+     "size": 16,
      "align": "center"
+    },
+    {
+     "id": "05",
+     "rect": [
+      37,
+      39,
+      116,
+      75
+     ],
+     "lines": [
+      [
+       45,
+       36,
+       118
+      ],
+      [
+       57,
+       36,
+       118
+      ],
+      [
+       69,
+       36,
+       118
+      ]
+     ],
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
+    },
+    {
+     "id": "06",
+     "rect": [
+      37,
+      82,
+      116,
+      108
+     ],
+     "lines": [
+      [
+       89,
+       36,
+       118
+      ],
+      [
+       101,
+       36,
+       118
+      ]
+     ],
+     "size": 12,
+     "align": "center",
+     "spread": 0.12
     }
-   ]
+   ],
+   "blur": 0.4,
+   "sharpen": 0.3,
+   "gamma": 0.9,
+   "xscale": 0.78
   },
   "kdoss00": {
    "what": "the dossier lying in its box: Friday covering letter on top of the report",

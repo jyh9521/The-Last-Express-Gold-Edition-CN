@@ -460,6 +460,10 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
                 slots_use = [(a, b, x0 + blk.get('indent', 0) if i == 0 else x0, x1) for i, (a, b, _c, _d) in enumerate(slots)]
                 if blk.get('keep_x'):
                     slots_use = slots
+        xs = blk.get('xscale', layout.get('xscale', 1.0))
+        if xs != 1.0:
+            # condensed (or wide) lettering: set on a canvas stretched across, squeezed back after
+            slots_use = [(a, b_, c / xs, d_ / xs) for a, b_, c, d_ in slots_use]
         heights = [b - a for a, b, _c, _d in slots_use]
         lh = float(np.median(heights))
         step = (float(np.median(np.diff([s[0] for s in slots_use]))) if len(slots_use) > 1 else lh * 1.4)
@@ -538,9 +542,10 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
         if len(lines) > len(slots_use):
             raise ValueError(f'{blk["id"]}: text does not fit ({len(lines)} lines for {len(slots_use)})')
         # spread a short text over the block's lines from the top
-        layer = Image.new('L', (w, h), 0)
+        layer = Image.new('L', (int(round(w / xs)), h), 0)
         d = ImageDraw.Draw(layer)
         asc, desc = font.getmetrics()
+        spread = blk.get('spread', layout.get('spread', 0))
         pos = 0
         strokes = []
         for i, line in enumerate(lines):
@@ -559,6 +564,16 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
                 x = c0
             extra = ((c1 - c0) - lw) / (len(line) - 1) if align == 'justify' and i < len(lines) - 1 \
                 and len(line) > 1 and lw > 0.8 * (c1 - c0) else 0
+            end = blk['ends'][i] / xs if i < len(blk.get('ends', ())) else c1
+            if spread and len(line) > 1 and lw < end - c0:
+                # a line shorter than the one it replaces is opened out towards that line's
+                # length (`ends`: where each original line stops, when the slot is wider),
+                # by at most `spread` of the size between characters
+                extra = min(((end - c0) - lw) / (len(line) - 1), spread * size)
+                if align == 'center':
+                    x -= extra * (len(line) - 1) / 2
+                elif align == 'right':
+                    x -= extra * (len(line) - 1)
             top = cy - (asc + desc) / 2 + (desc - asc * 0.12) * 0.5
             run = None
             for ch in line:
@@ -604,6 +619,8 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
             for j in range(1, n + 1):
                 pts.append((sx0 - 2 + (sx1 - sx0 + 4) * j / n, sy + rng.normal(0, 1.0) - 0.6 * j / n))
             d.line(pts, fill=255, width=max(1, round(size / 11)), joint='curve')
+        if xs != 1.0:
+            layer = layer.resize((w, h), Image.LANCZOS)
         bold = blk.get('bold', layout.get('bold', 0))
         if bold and style.get('sharpen'):
             # typed and printed text: a fake bold as in typesetting, the glyph overprinted
