@@ -263,6 +263,8 @@
   },
   "s2": {
    "map_from": {"s2half2": "s2c4a"},
+   "lama": ["s2c4a"],
+   "lama_add": {"s2c4a": [[311, 350, 327, 368]]},
    "body": {
     "size": 17,
     "min_lead": 1.25,

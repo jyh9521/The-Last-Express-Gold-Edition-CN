@@ -1084,8 +1084,63 @@ def _window(cov, ox, oy, h, w):
     return part
 
 
+LAMA_MODEL_URL = 'https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx'
+
+
+def lama_fill(img, mask, scale=2.0):
+    """The masked pixels filled by the LaMa inpainting model (tools/lama.py, run with the
+    Python named by TLE_LAMA_PYTHON or build/venv-lama; the model at TLE_LAMA_MODEL or
+    build/models/lama_fp32.onnx). Results are kept in build/cache/lama by the hash of the
+    input, so the model runs once per picture."""
+    import hashlib
+    import os
+    import subprocess
+    import tempfile
+    from pathlib import Path
+    import cv2
+    import numpy as np
+    key = hashlib.sha1(img.tobytes() + np.packbits(mask).tobytes() + str((img.shape, scale)).encode()).hexdigest()
+    cache = common.BUILD_DIR / 'cache' / 'lama' / f'{key}.png'
+    if not cache.exists():
+        py = os.environ.get('TLE_LAMA_PYTHON') or next(
+            (str(p) for p in (common.BUILD_DIR / 'venv-lama' / 'Scripts' / 'python.exe',
+                              common.BUILD_DIR / 'venv-lama' / 'bin' / 'python') if p.exists()), None)
+        model = Path(os.environ.get('TLE_LAMA_MODEL') or common.BUILD_DIR / 'models' / 'lama_fp32.onnx')
+        if py and not model.exists():
+            import urllib.request
+            model.parent.mkdir(parents=True, exist_ok=True)
+            print(f'downloading the inpainting model: {LAMA_MODEL_URL}')
+            urllib.request.urlretrieve(LAMA_MODEL_URL, str(model) + '.part')
+            os.replace(str(model) + '.part', model)
+        if not py or not model.exists():
+            raise RuntimeError('the newspaper map needs the LaMa inpainting model: see docs/TECHNICAL.md '
+                               f'(a Python with onnxruntime in build/venv-lama, the model from {LAMA_MODEL_URL} '
+                               'in build/models)')
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory() as td:
+            src, msk = Path(td) / 'in.png', Path(td) / 'mask.png'
+            cv2.imwrite(str(src), img)
+            cv2.imwrite(str(msk), mask.astype(np.uint8) * 255)
+            subprocess.run([py, str(common.ROOT / 'tools' / 'lama.py'), str(model), str(src), str(msk), str(cache),
+                            str(scale)], check=True)
+    out = cv2.imread(str(cache), cv2.IMREAD_COLOR).astype(np.float32)
+    # the model draws the lines it carries on a little grey and leaves a faint haze where
+    # letters were: inside the filled area, dark strokes are brought to the print's depth
+    # and the haze lifted to the paper (relative to the paper level round them)
+    g = out.mean(2)
+    lt = cv2.GaussianBlur(cv2.morphologyEx(np.clip(g, 0, 255).astype(np.uint8), cv2.MORPH_CLOSE,
+                                           cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))).astype(np.float32), (0, 0), 1.5)
+    r = np.clip(g / np.maximum(lt, 4), 0, 1.2)
+    t = np.clip((r - 0.72) / (0.9 - 0.72), 0, 1)
+    t = t * t * (3 - 2 * t)
+    nr = np.clip(1 - (1 - r) * (1.7 * (1 - t) + 0.35 * t), 0.12, 1.05)
+    k = 1 + (nr / np.maximum(r, 1e-3) - 1) * cv2.GaussianBlur(mask.astype(np.float32), (0, 0), 1)
+    return np.clip(out * k[..., None], 0, 255).astype(np.uint8)
+
+
 def _view_clean(name, img, paper):
     """A view of the page with its print taken off (the map's things kept)."""
+    import cv2
     import numpy as np
     h, w = img.shape[:2]
     M = np.array(paper['views'][name], np.float64)
@@ -1097,6 +1152,48 @@ def _view_clean(name, img, paper):
         keep.append([p0[0], p0[1], p1[0], p1[1]])
     vkeep = paper.get('view_keep', {}).get(name, [])
     force = force_mask(img, paper, lambda x, y: tuple(M @ np.array([x, y, 1.0])))
+    if name in paper.get('lama', []):
+        # a map: its names taken off by an inpainting model, which carries the roads,
+        # rivers and borders on through where the letters were and keeps the paper's grain
+        # (made by hand, stroke by stroke, the repair always left traces or broke lines)
+        g = img.astype(np.float32).mean(2)
+        lt = cv2.GaussianBlur(cv2.morphologyEx(np.clip(g, 0, 255).astype(np.uint8), cv2.MORPH_CLOSE,
+                                               cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))).astype(np.float32), (0, 0), 1.5)
+        dk = (lt - g) / np.maximum(lt, 4)
+        zone = cv2.dilate((force > 0).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+        for x0, y0, x1, y1 in paper.get('lama_add', {}).get(name, []):
+            # print left out of the labels (a place name not translated)
+            zone[y0:y1, x0:x1] = True
+        mask = cv2.dilate(((dk > 0.06) & zone).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))) > 0
+        # the map's frame and the page's rules: long straight dark runs, never letters
+        d8 = (dk > 0.25).astype(np.uint8)
+        runs = (cv2.morphologyEx(d8, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (41, 1)))
+                | cv2.morphologyEx(d8, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (1, 41))))
+        mask &= ~(cv2.dilate(runs, np.ones((3, 3), np.uint8)) > 0)
+        # the thick borders and rivers (beaded lines the model cannot draw again) where a
+        # name lies on them: the thick strokes that carry on outside the names' area
+        thick = cv2.morphologyEx((dk > 0.3).astype(np.uint8), cv2.MORPH_OPEN,
+                                 cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (4, 4)))
+        n_, lab_, st_, _ = cv2.connectedComponentsWithStats(thick)
+        out_ = np.bincount(lab_[~mask], minlength=n_)
+        ids = [i for i in range(1, n_) if st_[i, 4] >= 40 and out_[i] >= 25 and max(st_[i, 2], st_[i, 3]) >= 25]
+        mask &= ~(cv2.dilate(np.isin(lab_, ids).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+        img = lama_fill(img, mask)
+        # what the model drew as loose bits (a stroke of a road it could not carry on,
+        # the stub of a letter): small dark pieces lying mostly inside the filled area,
+        # joined to no line outside it, are filled once more
+        g2 = img.astype(np.float32).mean(2)
+        lt2 = cv2.GaussianBlur(cv2.morphologyEx(np.clip(g2, 0, 255).astype(np.uint8), cv2.MORPH_CLOSE,
+                                                cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))).astype(np.float32), (0, 0), 1.5)
+        d2 = ((lt2 - g2) / np.maximum(lt2, 4) > 0.15).astype(np.uint8)
+        n_, lab_, st_, _ = cv2.connectedComponentsWithStats(d2)
+        out_ = np.bincount(lab_[~(cv2.dilate(mask.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)], minlength=n_)
+        loose = np.isin(lab_, [i for i in range(1, n_) if out_[i] <= 0.35 * st_[i, 4] and st_[i, 4] < 150])
+        if loose.any():
+            img = lama_fill(img, cv2.dilate(loose.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))) > 0)
+        force = None
+        # (the map's frame lies on the edge of its kept area: kept with it)
+        keep = [[k[0] - 4, k[1] - 4, k[2] + 4, k[3] + 4] for k in keep]
     return erase(img, column_rects(vp, 0, w, h, pad=2), keep + vkeep, thresh=paper.get('view_thresh', 0.1), kernel=21,
                  rule_len=0, paper='median', grow=2, force=force, whole=paper.get('view_whole', True))
 
@@ -1188,7 +1285,14 @@ def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None,
             a = cv2.GaussianBlur(a, (0, 0), 0.45 / sc) if sc < 1 else a
             return cv2.warpAffine(a, Tm[:2], (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         so = down(src_img.astype(np.float32))
-        sc_ = down(_view_clean(src, src_img, paper).astype(np.float32))
+        # the close-up's repaired map as print over its own paper (its light, vignette
+        # and all, divided out at its own size), to be laid on this view's paper
+        cl = _view_clean(src, src_img, paper).astype(np.float32)
+        gcl = cl.mean(2)
+        lcl = cv2.GaussianBlur(cv2.morphologyEx(np.clip(gcl, 0, 255).astype(np.uint8), cv2.MORPH_CLOSE,
+                                                cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))).astype(np.float32),
+                               (0, 0), 1.5)
+        rel = down(np.clip(gcl / np.maximum(lcl, 4), 0, 1.15))
         f0 = img.astype(np.float32)
         # the softness: the blur that brings the close-up's print nearest to this view's
         best = None
@@ -1198,15 +1302,13 @@ def render_image(name, img, paper, cov, origin, cov_heads=None, cov_labels=None,
             if best is None or d < best[0]:
                 best = (d, sg)
         if best[1]:
-            so = cv2.GaussianBlur(so, (0, 0), best[1])
-            sc_ = cv2.GaussianBlur(sc_, (0, 0), best[1])
-        # this view's light over the close-up's, both from the unprinted paper
-        pap = ((cv2.medianBlur(np.clip(f0.mean(2), 0, 255).astype(np.uint8), 9).astype(np.float32) - f0.mean(2)) < 12)
-        pap &= ((cv2.medianBlur(np.clip(so.mean(2), 0, 255).astype(np.uint8), 9).astype(np.float32) - so.mean(2)) < 12)
-        pw_ = pap.astype(np.float32)
-        lv = _normconv(f0, pw_, ((24, 0), (12, 0.05)))
-        ls = _normconv(so, pw_, ((24, 0), (12, 0.05)))
-        moved = np.clip(sc_ * lv / np.maximum(ls, 4), 0, 255)
+            rel = cv2.GaussianBlur(rel, (0, 0), best[1])
+        # this view's own paper: what is not print here, spread under its labels
+        g0 = f0.mean(2)
+        pap = (cv2.medianBlur(np.clip(g0, 0, 255).astype(np.uint8), 9).astype(np.float32) - g0) < 8
+        pap = cv2.erode(pap.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+        lv = _normconv(f0, pap.astype(np.float32), ((12, 0), (6, 0.05)))
+        moved = np.clip(lv * rel[..., None], 0, 255)
         area = np.zeros(src_img.shape[:2], np.float32)
         for k in paper.get('keep', []):
             p0 = Ms @ np.array([k[0], k[1], 1.0])

@@ -10,13 +10,16 @@
 
 - Steam 版 The Last Express Gold Edition（app 252710，build 911634），未改动过的原始文件
 - Python 3.10 或更新版本
-- 能访问 GitHub（第一次构建时下载字体）
+- 能访问 GitHub 和 Hugging Face（第一次构建时下载字体和报纸地图用的图像修复模型）
+- 另装一个 Python 3.12（onnxruntime 还不支持更新的版本），只给报纸地图擦字用
 
 在仓库根目录执行：
 
 ```powershell
 python -m pip install -r requirements.txt
 python tools/fetch_fonts.py
+py -3.12 -m venv build\venv-lama
+build\venv-lama\Scripts\python -m pip install onnxruntime numpy opencv-python-headless
 python tools/extract.py --game "C:\Program Files (x86)\Steam\steamapps\common\LastExpress"
 python tools/build.py --game "C:\Program Files (x86)\Steam\steamapps\common\LastExpress"
 ```
@@ -104,5 +107,6 @@ python tools/check.py
 
 - 工具代码和文档：[MIT](LICENSE)
 - 原创译文：[CC BY-SA 4.0](LICENSE-translations.md)
+- 构建时下载的 LaMa 图像修复模型（ONNX 版）使用 Apache License 2.0，只在本机构建时运行，不进补丁
 - 构建时下载的 Noto Sans SC、Noto Serif SC、龙藏体、朱雀仿宋、马善政楷书使用 SIL Open Font License 1.1，生成的字体文件同样受该许可约束
 - 游戏原文、图片和其他资源的权利属于原权利人，不在上述许可范围内
