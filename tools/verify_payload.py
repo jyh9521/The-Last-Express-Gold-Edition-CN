@@ -140,6 +140,7 @@ def check_voice(zn, added, errors, texts):
             if t:
                 top, bottom = (t.split('\n') + [''])[:2]
                 rows.append([start, stop, formats.sbe_codes(top), formats.sbe_codes(bottom)])
+        rows.sort(key=lambda r: (r[0], r[1]))    # as build.py: later cues sit at the end of the list
         if rows and snd.get('merge'):
             merged[name.upper()] = rows
         elif rows:
