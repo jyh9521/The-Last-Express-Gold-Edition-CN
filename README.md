@@ -94,6 +94,8 @@ python tools/check.py
 
 构建后可以再运行 `python tools/verify_payload.py`，把生成的补丁读回来，和原文件、译文逐项比对。
 
+安装后运行 `python tools/review_page.py --game "游戏目录"`，会在 `build/review/index.html` 生成一张对照页：补丁改过的每张图片左边原版、右边汉化版，用浏览器打开逐张检查。
+
 `check.py` 会检查数据格式、中文句末标点规则（见 [中文风格](locales/zh-CN/STYLE.md)）、两行文本的行数和行宽。游戏版本更新后，用 `python tools/extract.py` 重新提取原文，已有译文按 ID 保留，原文变动的条目会标记为待复核。
 
 ## 技术文档
