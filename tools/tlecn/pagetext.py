@@ -166,6 +166,12 @@ def wrap_into(text, font, widths):
         if cur and font.getlength(cur + ch) > w and ch not in NO_LINE_START and cur[-1] not in NO_LINE_END:
             lines.append(cur)
             cur = ch
+        elif (cur and len(cur) > 2 and font.getlength(cur + ch) > w and ch in NO_LINE_START
+              and cur[-1] not in NO_LINE_START and cur[-2] not in NO_LINE_END):
+            # a mark that may not start a line, with no room for it: the character before
+            # it goes down with it (squeezing the line instead ran the characters together)
+            lines.append(cur[:-1])
+            cur = cur[-1] + ch
         else:
             cur += ch
     if cur:
@@ -192,8 +198,9 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
         if blk.get('warp') and not blk.get('poly') and not blk.get('rect'):
             # erase a little beyond the curves (they run along the ink's own edges)
             m_ = blk['warp'].get('margin', 4)
+            mt = blk['warp'].get('margin_top', m_)    # (more where the page's top curls)
             tp, bt = blk['warp']['top'], blk['warp']['bottom']
-            blk['poly'] = ([[tp[0][0] - m_, tp[0][1] - m_]] + [[x, y - m_] for x, y in tp[1:-1]] + [[tp[-1][0] + m_, tp[-1][1] - m_]]
+            blk['poly'] = ([[tp[0][0] - m_, tp[0][1] - mt]] + [[x, y - mt] for x, y in tp[1:-1]] + [[tp[-1][0] + m_, tp[-1][1] - mt]]
                            + [[bt[-1][0] + m_, bt[-1][1] + m_ + 2]] + [[x, y + m_ + 2] for x, y in bt[-2:0:-1]]
                            + [[bt[0][0] - m_, bt[0][1] + m_ + 2]])   # descenders hang lower
         if blk.get('poly'):
@@ -482,10 +489,26 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
                             yc += pitch * blk['para_gap']
                         ind = blk.get('indent', 0) if pi == 0 else blk.get('para_indent', blk.get('indent', 0))
                     tw = blk.get('wrap_w', x1 - x0)     # text width, when the rect reaches wider to erase
-                    for j, ln in enumerate(wrap_into(para, font, [tw - ind, tw]) or ['']):
+                    if blk.get('margins'):
+                        # [left, right] for each row of the block: each line takes those
+                        # at its own height
+                        mg = blk['margins']
+
+                        def at(y):
+                            return mg[int(min(max(round(y), 0), len(mg) - 1))]
+                        ext = [at(yc + k * pitch) for k in range(80)]
+                        widths = [r - l_ - (ind if k == 0 else 0) for k, (l_, r) in enumerate(ext)]
+                    else:
+                        ext = None
+                        widths = [tw - ind, tw]
+                    for j, ln in enumerate(wrap_into(para, font, widths) or ['']):
                         lines.append(ln)
-                        sx = x0 + (ind if j == 0 else 0)
-                        slots_use.append((yc - size / 2, yc + size / 2, sx, x1))
+                        if ext:
+                            l_, r = ext[min(j, len(ext) - 1)]
+                            slots_use.append((yc - size / 2, yc + size / 2, l_ + (ind if j == 0 else 0), r))
+                        else:
+                            sx = x0 + (ind if j == 0 else 0)
+                            slots_use.append((yc - size / 2, yc + size / 2, sx, x1))
                         yc += pitch
                 yb = y1 - blk.get('bottom', 0)     # the foot of the text (the rect also
                 if yc - pitch + size / 2 <= yb or size <= 8:    # covers descenders to erase)
@@ -706,6 +729,9 @@ def fit_page(img, warp, pad=22, padx=14, strip=8):
     sheet = cv2.erode(sheet, np.ones((9, 9), np.uint8))
     red = cv2.dilate(((f[..., 2] - f[..., 1]) > 35).astype(np.uint8), np.ones((5, 5), np.uint8))   # a bookmark
     ink = (((paper - g) / np.maximum(paper, 1)).clip(0, 1) * (paper > 90) * sheet * (1 - red)).astype(np.float32)
+    # the edges of the pages and the leaves under them: long upright dark lines, not type
+    edge = cv2.morphologyEx((ink > 0.15).astype(np.uint8), cv2.MORPH_OPEN, np.ones((41, 1), np.uint8))
+    ink *= 1 - cv2.dilate(edge, np.ones((3, 3), np.uint8)).astype(np.float32)
     top = np.array(warp['top'], float)
     bot = np.array(warp['bottom'], float)
     W = int(round(max(top[-1, 0] - top[0, 0], bot[-1, 0] - bot[0, 0])))
@@ -791,12 +817,53 @@ def fit_page(img, warp, pad=22, padx=14, strip=8):
     for p in peaks:
         band = flat[max(p - int(pitch / 3), 0):p + int(pitch / 3) + 1].max(0) > 0.2
         lo_u = hi_u = mid_u
-        while lo_u > 0 and band[max(lo_u - 9, 0):lo_u].any():
+        while lo_u > 0 and band[max(lo_u - 16, 0):lo_u].any():
             lo_u -= 1
-        while hi_u < fw - 1 and band[hi_u + 1:hi_u + 10].any():
+        while hi_u < fw - 1 and band[hi_u + 1:hi_u + 17].any():
             hi_u += 1
         ends.append((lo_u, hi_u))
     ends = np.array(ends)
+    # the paper on each line: out from the middle of the page to its edge
+    sheet_f = cv2.remap(cv2.morphologyEx((g > 110).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)),
+                        Xs, Ys, cv2.INTER_NEAREST, borderValue=0) > 0
+    edges = []
+    for p in peaks:
+        band = sheet_f[max(p - int(pitch / 3), 0):p + int(pitch / 3) + 1].all(0)
+        lo_u = hi_u = mid_u
+        while lo_u > 0 and band[lo_u - 1]:
+            lo_u -= 1
+        while hi_u < fw - 1 and band[hi_u + 1]:
+            hi_u += 1
+        edges.append((lo_u, hi_u))
+    edges = np.array(edges)
+    pk = np.array(peaks, np.float64)
+
+    def margin(vals):
+        # the margin the full lines keep, as a straight line down the page fitted to the
+        # line ends that agree with it: a paragraph's short last line, an indent, a drop
+        # capital or the dark edge of a leaf next to the type all fall outside it
+        best = None
+        for i in range(len(pk)):
+            for j in range(i + 1, len(pk)):
+                k = (vals[j] - vals[i]) / (pk[j] - pk[i])
+                inl = np.abs(vals - (vals[i] + k * (pk - pk[i]))) <= 3
+                if best is None or inl.sum() > best.sum():
+                    best = inl
+        a1, a0 = np.polyfit(pk[best], vals[best], 1)
+        return a0, a1
+    vv_ = np.arange(fh, dtype=np.float64)
+    r0, r1 = margin(ends[:, 1].astype(np.float64))
+    l0, l1 = margin(ends[:, 0].astype(np.float64))
+    right = r0 + r1 * vv_
+    left = l0 + l1 * vv_
+    # and never nearer the paper's edge than the type keeps on the page (a Chinese line
+    # ends in a full square where English often ends in a narrow letter)
+    er = np.interp(vv_, pk, edges[:, 1].astype(np.float64))
+    el = np.interp(vv_, pk, edges[:, 0].astype(np.float64))
+    right = np.minimum(right - 1, er - 6)
+    left = np.maximum(left + 1, el + 6)
+    fit_page.margins = np.stack([left, right], 1)
+    fit_page.lines = (pk, ends, edges, pitch)
     # kept a few pixels inside: by the spine the page curls away and the edge of the paper
     # cuts the first letters off, which a wide Chinese character shows plainly
     u0 = int(np.percentile(ends[:, 0], 30)) + 4
@@ -852,10 +919,12 @@ def warped_text(layout, blk, text, fonts_dir, shape, seed, strips=32, img=None):
     if blk['warp'].get('fit') and img is not None:
         # an open book: the bend is measured from the original lines of type
         X, Y, (u0, v0, u1, v1) = fit_page(img, blk['warp'])
-        # `inset`: [left, right] pixels more inside, where the page's corner curls in and
-        # full Chinese lines would run onto its edge
+        # each line between the margins the original lines keep at its height (the page is
+        # not straightened across, so the margins slant and step where the paper curls);
+        # `inset`: [left, right] pixels more inside
         il, ir = blk['warp'].get('inset', (0, 0))
-        u0, u1 = u0 + il, u1 - ir
+        mg = fit_page.margins[v0:v1] + [il, -ir]
+        u0, u1 = int(np.floor(mg[:, 0].min())), int(np.ceil(mg[:, 1].max()))
         fw, fh = (u1 - u0) * WARP_SCALE, (v1 - v0) * WARP_SCALE
         fit = (X, Y, u0, v0)
     sub = {k: v for k, v in blk.items() if k not in ('warp', 'poly', 'rect', 'erase', 'id')}
@@ -865,6 +934,8 @@ def warped_text(layout, blk, text, fonts_dir, shape, seed, strips=32, img=None):
     if 'lines' in sub:
         sub['lines'] = [[v * WARP_SCALE for v in ln] for ln in sub['lines']]
     sub.update(id='t', rect=[0, 0, fw, fh])
+    if fit:
+        sub['margins'] = np.repeat((mg - u0) * WARP_SCALE, WARP_SCALE, axis=0).tolist()
     flat_layout = {k: v for k, v in layout.items() if k not in ('blocks', 'clear', 'marks', 'paper_min', 'fill')}
     flat_layout.update(blocks=[sub], ink=[0, 0, 0], grain=0)
     flat = render(np.full((fh, fw, 3), 255, np.uint8), flat_layout, {'t': text}, fonts_dir, seed)

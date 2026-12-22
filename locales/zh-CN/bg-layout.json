@@ -3658,10 +3658,7 @@
        ]
       ],
       "fit": true,
-      "inset": [
-       0,
-       20
-      ]
+      "margin_top": 8
      },
      "flow": true,
      "size": 15,
@@ -3669,7 +3666,8 @@
      "vfill": true,
      "indent": 30,
      "para_indent": 30,
-     "align": "justify"
+     "align": "justify",
+     "paper_min": 90
     }
    ]
   },
@@ -3719,7 +3717,8 @@
         355
        ]
       ],
-      "fit": true
+      "fit": true,
+      "margin_top": 8
      },
      "flow": true,
      "size": 15,
@@ -3727,7 +3726,8 @@
      "vfill": true,
      "indent": 0,
      "para_indent": 30,
-     "align": "justify"
+     "align": "justify",
+     "paper_min": 90
     },
     {
      "id": "R",
@@ -3761,10 +3761,7 @@
        ]
       ],
       "fit": true,
-      "inset": [
-       0,
-       15
-      ]
+      "margin_top": 8
      },
      "flow": true,
      "size": 15,
@@ -3772,7 +3769,8 @@
      "vfill": true,
      "indent": 30,
      "para_indent": 30,
-     "align": "justify"
+     "align": "justify",
+     "paper_min": 90
     }
    ]
   },
@@ -3822,7 +3820,8 @@
         350
        ]
       ],
-      "fit": true
+      "fit": true,
+      "margin_top": 8
      },
      "flow": true,
      "size": 15,
@@ -3830,7 +3829,8 @@
      "vfill": true,
      "indent": 0,
      "para_indent": 30,
-     "align": "justify"
+     "align": "justify",
+     "paper_min": 90
     },
     {
      "id": "R",
@@ -3863,7 +3863,8 @@
         390
        ]
       ],
-      "fit": true
+      "fit": true,
+      "margin_top": 8
      },
      "flow": true,
      "size": 15,
@@ -3871,7 +3872,8 @@
      "vfill": true,
      "indent": 0,
      "para_indent": 30,
-     "align": "justify"
+     "align": "justify",
+     "paper_min": 90
     }
    ]
   },
@@ -3921,7 +3923,8 @@
         353
        ]
       ],
-      "fit": true
+      "fit": true,
+      "margin_top": 8
      },
      "flow": true,
      "size": 15,
@@ -3929,7 +3932,8 @@
      "vfill": true,
      "indent": 0,
      "para_indent": 30,
-     "align": "justify"
+     "align": "justify",
+     "paper_min": 90
     },
     {
      "id": "R",
@@ -3962,7 +3966,8 @@
         383
        ]
       ],
-      "fit": true
+      "fit": true,
+      "margin_top": 8
      },
      "flow": true,
      "size": 15,
@@ -3970,7 +3975,8 @@
      "vfill": true,
      "indent": 0,
      "para_indent": 30,
-     "align": "justify"
+     "align": "justify",
+     "paper_min": 90
     }
    ]
   },
@@ -4020,7 +4026,8 @@
         353
        ]
       ],
-      "fit": true
+      "fit": true,
+      "margin_top": 8
      },
      "flow": true,
      "size": 15,
@@ -4028,7 +4035,8 @@
      "vfill": true,
      "indent": 0,
      "para_indent": 30,
-     "align": "justify"
+     "align": "justify",
+     "paper_min": 90
     }
    ]
   },
