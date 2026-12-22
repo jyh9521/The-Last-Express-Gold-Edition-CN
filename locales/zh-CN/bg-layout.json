@@ -286,7 +286,10 @@
      ],
      "size": 19
     }
-   ]
+   ],
+   "rim": true,
+   "paper_min": 45,
+   "fill": "lama"
   },
   "auglet02": {
    "what": "August Schmidt's letter to the Baron, page 2",
@@ -305,7 +308,7 @@
     [
      14,
      18,
-     446,
+     438,
      445
     ]
    ],
@@ -315,7 +318,7 @@
      "rect": [
       14,
       22,
-      446,
+      438,
       72
      ],
      "lines": [
@@ -335,7 +338,7 @@
      "rect": [
       14,
       62,
-      446,
+      438,
       380
      ],
      "lines": [
@@ -387,7 +390,7 @@
      "rect": [
       14,
       385,
-      446,
+      438,
       415
      ],
      "lines": [
@@ -403,7 +406,7 @@
      "rect": [
       14,
       415,
-      446,
+      438,
       445
      ],
      "lines": [
@@ -414,7 +417,9 @@
      ],
      "size": 19
     }
-   ]
+   ],
+   "paper_min": 45,
+   "fill": "lama"
   },
   "auglet03": {
    "what": "August Schmidt's letter to the Baron, page 3, signed",
@@ -550,7 +555,9 @@
      ],
      "size": 18
     }
-   ]
+   ],
+   "paper_min": 45,
+   "fill": "lama"
   },
   "autoplay": {
    "what": "title card: publisher, developer, game title logo, author and copyright lines on black",
@@ -2082,19 +2089,19 @@
    "what": "detective's covering letter to Kronos about Whitney, Friday",
    "role": "story",
    "style": "type",
-   "font": "ZhuqueFangsong-Regular.ttf",
+   "font": "NotoSerifSC[wght].ttf",
    "ink": [
-    28,
-    24,
-    24
+    14,
+    12,
+    12
    ],
-   "bold": 0.35,
+   "bold": 0.25,
    "thresh": 0.1,
    "kernel": 11,
    "grow": 2,
    "clear": [
     [
-     6,
+     2,
      0,
      458,
      420
@@ -2115,7 +2122,7 @@
        22
       ]
      ],
-     "size": 12
+     "size": 14
     },
     {
      "id": "01",
@@ -2131,7 +2138,7 @@
        10
       ]
      ],
-     "size": 13
+     "size": 14
     },
     {
      "id": "02",
@@ -2142,8 +2149,8 @@
       84
      ],
      "flow": true,
-     "size": 13,
-     "lead": 1.0,
+     "size": 14,
+     "lead": 0.95,
      "para_gap": 0
     },
     {
@@ -2155,24 +2162,34 @@
       420
      ],
      "flow": true,
-     "size": 13,
-     "lead": 1.32,
-     "para_gap": 1
+     "size": 14,
+     "lead": 1.2,
+     "para_gap": 0.7,
+     "erase": [
+      [
+       4,
+       364,
+       26,
+       386
+      ]
+     ]
     }
    ],
-   "paper_min": 35
+   "paper_min": 35,
+   "weight": 700,
+   "fill": "lama"
   },
   "kdoss02": {
    "what": "detective's report on Whitney, page 1",
    "role": "story",
    "style": "type",
-   "font": "ZhuqueFangsong-Regular.ttf",
+   "font": "NotoSerifSC[wght].ttf",
    "ink": [
-    28,
-    24,
-    24
+    14,
+    12,
+    12
    ],
-   "bold": 0.35,
+   "bold": 0.25,
    "thresh": 0.1,
    "kernel": 11,
    "grow": 2,
@@ -2181,7 +2198,7 @@
      14,
      0,
      466,
-     448
+     456
     ]
    ],
    "blocks": [
@@ -2194,8 +2211,8 @@
       36
      ],
      "flow": true,
-     "size": 12,
-     "lead": 1.0,
+     "size": 14,
+     "lead": 0.95,
      "para_gap": 0
     },
     {
@@ -2207,24 +2224,26 @@
       448
      ],
      "flow": true,
-     "size": 13,
-     "lead": 1.32,
-     "para_gap": 1
+     "size": 14,
+     "lead": 1.2,
+     "para_gap": 0.7
     }
    ],
-   "paper_min": 35
+   "paper_min": 35,
+   "weight": 700,
+   "fill": "lama"
   },
   "kdoss03": {
    "what": "detective's report on Whitney, page 2",
    "role": "story",
    "style": "type",
-   "font": "ZhuqueFangsong-Regular.ttf",
+   "font": "NotoSerifSC[wght].ttf",
    "ink": [
-    28,
-    24,
-    24
+    14,
+    12,
+    12
    ],
-   "bold": 0.35,
+   "bold": 0.25,
    "thresh": 0.1,
    "kernel": 11,
    "grow": 2,
@@ -2246,24 +2265,26 @@
       450
      ],
      "flow": true,
-     "size": 13,
-     "lead": 1.32,
-     "para_gap": 1
+     "size": 14,
+     "lead": 1.2,
+     "para_gap": 0.7
     }
    ],
-   "paper_min": 35
+   "paper_min": 35,
+   "weight": 700,
+   "fill": "lama"
   },
   "kdoss04": {
    "what": "detective's report on Whitney, page 3",
    "role": "story",
    "style": "type",
-   "font": "ZhuqueFangsong-Regular.ttf",
+   "font": "NotoSerifSC[wght].ttf",
    "ink": [
-    28,
-    24,
-    24
+    14,
+    12,
+    12
    ],
-   "bold": 0.35,
+   "bold": 0.25,
    "thresh": 0.1,
    "kernel": 11,
    "grow": 2,
@@ -2285,12 +2306,14 @@
       200
      ],
      "flow": true,
-     "size": 13,
-     "lead": 1.32,
-     "para_gap": 1
+     "size": 14,
+     "lead": 1.2,
+     "para_gap": 0.7
     }
    ],
-   "paper_min": 35
+   "paper_min": 35,
+   "weight": 700,
+   "fill": "lama"
   },
   "kdoss05": {
    "what": "Perlmutter's letter to Kronos from London",
@@ -2512,13 +2535,15 @@
       455
      ],
      "flow": true,
-     "size": 19,
-     "lead": 1.2,
+     "size": 24,
+     "lead": 1.22,
      "para_gap": 0,
      "indent": 0,
      "para_indent": 58
     }
-   ]
+   ],
+   "fill": "lama",
+   "paper_min": 45
   },
   "kdoss09": {
    "what": "Perlmutter's letter to Kronos from Paris, page 4, signed",
@@ -2588,7 +2613,7 @@
    "thresh": 0.3,
    "kernel": 21,
    "grow": 2,
-   "fill": "patch",
+   "fill": "lama",
    "grain": 0,
    "patch_from": [
     [
@@ -3283,7 +3308,7 @@
    "thresh": 0.3,
    "kernel": 21,
    "grow": 2,
-   "fill": "patch",
+   "fill": "lama",
    "grain": 0,
    "patch_from": [
     [

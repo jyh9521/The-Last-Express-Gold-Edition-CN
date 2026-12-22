@@ -302,8 +302,15 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
     # the surrounding paper colour (better where a hole touches other ink: a block may
     # choose 'close' on a telea page)
     telea = layout.get('fill') == 'telea'
+    lama = layout.get('fill') == 'lama'
     if telea:
         clean = cv2.inpaint(img, dil, 4, cv2.INPAINT_TELEA).astype(np.float32)
+    elif lama:
+        # a folded letter: creases and their shading run under the writing, and lifting
+        # the strokes to the paper beside them left the creases patchy; the inpainting
+        # model carries them on through the holes
+        from .newspaper import lama_fill
+        clean = lama_fill(img, cv2.dilate(dil, np.ones((3, 3), np.uint8)) > 0).astype(np.float32)
     else:
         clean = img.astype(np.float32)
     if layout.get('fill') == 'patch':
@@ -318,7 +325,7 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
         clean = exemplar_fill(img, halo, allow > 0, layout.get('patch', 9)).astype(np.float32)
     kk = k + 2
     for rep, src, how, shape in fills:
-        if (not telea and layout.get('fill') != 'patch') or how == 'close':
+        if (not telea and not lama and layout.get('fill') != 'patch') or how == 'close':
                 # close_shape [w, h]: a flat element for a line of writing on paper whose
                 # light changes fast across the line (a strip in shadow): the strokes are
                 # lifted to the paper beside them on the same row, not above or below
@@ -347,7 +354,7 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
     light = np.maximum(normconv(f32.mean(2, keepdims=True).repeat(3, 2), (40, 14)), 1)
     refl = normconv(f32 / light, (40, 14, 6, 2.5))
     detail = clean - cv2.GaussianBlur(clean, (0, 0), 2.5)
-    if layout.get('relight', layout.get('fill') != 'patch'):
+    if layout.get('relight', layout.get('fill') not in ('patch', 'lama')):
         est = refl * light
         # the paper right next to the old strokes is often a little darker than the clean
         # paper the estimate comes from (the ink's blur); match the fill to that rim so
