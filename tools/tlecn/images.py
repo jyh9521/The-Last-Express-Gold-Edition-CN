@@ -158,6 +158,17 @@ def make_button(orig, text):
             if bm[x, y] and lum(px[x, y]) > bg + 18:
                 mp[x, y] = 255
                 bright.append(px[x, y])
+    # the frame's glow reaches into the body on some buttons and is as bright as the
+    # lettering: bright pieces that touch the body's rim are frame, not letters (taken
+    # for lettering they pulled the text off-centre and the fill dented the frame)
+    import cv2
+    import numpy as np
+    arr = (np.asarray(mask) > 0).astype(np.uint8)
+    inner = np.asarray(body.filter(ImageFilter.MinFilter(5))) > 0
+    n_, lab = cv2.connectedComponents(arr, connectivity=8)
+    rim = np.unique(lab[(arr > 0) & ~inner])
+    arr[np.isin(lab, rim[rim > 0])] = 0
+    mask = Image.fromarray(arr * 255)
     tb = mask.getbbox()
     mask = mask.filter(ImageFilter.MaxFilter(7))
     mask = ImageChops.multiply(mask, body)

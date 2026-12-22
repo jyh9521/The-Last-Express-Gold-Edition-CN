@@ -1077,24 +1077,19 @@ def sheet_text(blk, other, fonts_dir, shape, seed):
     scale = float(np.sqrt(abs(np.linalg.det(H[:2, :2]))))
     if scale < 1:
         cov_flat = cv2.GaussianBlur(cov_flat, (0, 0), 0.45 / scale)
-    if blk.get('pts'):
-        # a curved sheet (a book falling open): the homography plus a smooth correction
-        # from matched points [x, y on that page, x, y here], spread by Gaussian weights
+    if blk.get('bend'):
+        # a curved sheet (a book falling open): the homography plus a smooth correction,
+        # a polynomial in this picture's x and y (each scaled to -1..1) of degree `deg`,
+        # fitted so that the close-up's English falls on this picture's English
         Hp = np.array(blk['H'], np.float64).reshape(3, 3)
         Hi = np.linalg.inv(Hp)
         yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
         grid = cv2.perspectiveTransform(np.dstack([xx, yy]).reshape(-1, 1, 2), Hi).reshape(h, w, 2)
-        pts = np.array(blk['pts'], np.float32)
-        base = cv2.perspectiveTransform(pts[:, None, 2:4], Hi).reshape(-1, 2)
-        resid = pts[:, :2] - base
-        sg = blk.get('pts_sigma', 30)
-        num = np.zeros((h, w, 2), np.float32)
-        den = np.zeros((h, w), np.float32)
-        for (px, py), r in zip(pts[:, 2:4], resid):
-            wgt = np.exp(-((xx - px) ** 2 + (yy - py) ** 2) / (2 * sg * sg))
-            num += wgt[..., None] * r
-            den += wgt
-        grid += num / (den[..., None] + 1e-3)
+        dx, dy = blk['bend']['deg']
+        xn, yn = xx / (w / 2) - 1, yy / (h / 2) - 1
+        T = np.stack([xn ** a * yn ** b for a in range(dx + 1) for b in range(dy + 1)], -1)
+        grid[..., 0] += T @ np.array(blk['bend']['x'], np.float32)
+        grid[..., 1] += T @ np.array(blk['bend']['y'], np.float32)
         cov = cv2.remap(cov_flat, grid[..., 0] * s, grid[..., 1] * s, cv2.INTER_LINEAR, borderValue=0)
     else:
         cov = cv2.warpPerspective(cov_flat, H, (w, h), flags=cv2.INTER_LINEAR)
