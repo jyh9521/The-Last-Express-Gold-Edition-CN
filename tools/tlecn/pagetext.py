@@ -270,6 +270,13 @@ def render(img, layout, texts, fonts_dir, seed=1, plates=None):
                 edge = np.unique(np.r_[lab_[0], lab_[-1], lab_[:, 0], lab_[:, -1]])
                 outside = np.isin(lab_, edge[edge > 0])
                 rep &= ~(cv2.dilate(outside.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+        if blk.get('warp', {}).get('fit'):
+            # an open book: the shaded edges of the pages beside the type are long upright
+            # dark bands, never letters (painted over, the page's edge went soft)
+            gc = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)).astype(np.float32)
+            dk_ = ((gc - gray.astype(np.float32)) / np.maximum(gc, 1) > 0.12) | (gray < 160)
+            band = cv2.morphologyEx(dk_.astype(np.uint8), cv2.MORPH_OPEN, np.ones((41, 1), np.uint8))
+            rep &= ~(cv2.dilate(band, np.ones((3, 7), np.uint8)) > 0)
         # hand-placed touch-ups: small rects where every darker mark is ink (a stroke that
         # sits on a fold or shadow and so escaped the paper test above)
         for ex in blk.get('erase', []):

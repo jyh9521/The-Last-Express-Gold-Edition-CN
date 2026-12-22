@@ -3967,7 +3967,8 @@
        ]
       ],
       "fit": true,
-      "margin_top": 8
+      "margin_top": 8,
+      "margin": 7
      },
      "flow": true,
      "size": 15,
