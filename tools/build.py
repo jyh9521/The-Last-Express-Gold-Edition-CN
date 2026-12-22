@@ -186,6 +186,7 @@ def voice_sbe(existing, used_text):
                     raise ValueError(f'voice subtitle line too wide in {name} cue {i + 1}: {line!r}')
             rows.append([start, stop, formats.sbe_codes(top), formats.sbe_codes(bottom)])
             used_text.append(top + bottom)
+        rows.sort(key=lambda r: (r[0], r[1]))    # cues added later sit at the end of the list
         if rows and snd.get('merge'):
             merge[name.upper()] = rows
         elif rows:

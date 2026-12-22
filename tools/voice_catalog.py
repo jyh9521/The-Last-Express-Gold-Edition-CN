@@ -34,7 +34,7 @@ ABBREV = re.compile(r"\b(Mr|Mrs|Dr|St|Mme|Mlle|M)\.$")
 
 ENGLISH = re.compile(r"\b(the|you|your|i|i'm|is|are|a|an|to|of|me|my|what|who|it|not|no|yes|please|"
                      r"have|do|don't|this|that|we|he|she|in|on|for|with|be|can|will|sir|madam|mister)\b", re.I)
-LATIN = re.compile(r"^[\x20-\x7e\u2018-\u201d\u2026]+$")
+LATIN = re.compile(r"^[\x20-\x7e\u00c0-\u024f\u2018-\u201d\u2026]+$")   # "Fräulein", "appétit" are in English lines
 
 
 def is_english(text, language):
@@ -43,10 +43,13 @@ def is_english(text, language):
     return language == 'en' or bool(ENGLISH.search(text))
 
 
+LOOSE = False    # --fill-gaps: keep speech in any language (the new cues are reviewed by hand)
+
+
 def keep_segment(seg, language='en', forced=None):
     if NOISE.search(seg['text']):
         return False
-    if not forced and not is_english(seg['text'], language):
+    if not forced and not LOOSE and not is_english(seg['text'], language):
         return False
     return not (seg['no_speech'] > 0.6 and seg['logprob'] < -0.7)
 
@@ -142,6 +145,9 @@ def overlap_text(rec, start, stop):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--rebuild-cues', action='store_true')
+    ap.add_argument('--fill-gaps', action='store_true',
+                    help='add cues for transcribed speech, in any language, that no cue covers yet; '
+                         'they are appended after the existing cues so that IDs stay the same')
     a = ap.parse_args(argv)
     asr = json.loads((VOICE_DIR / 'asr.json').read_text(encoding='utf-8'))
     items = {i['name']: i for i in json.loads((VOICE_DIR / 'list.json').read_text(encoding='utf-8'))}
@@ -176,6 +182,24 @@ def main(argv=None):
             if cues:
                 cue_data['sounds'][name] = {'kind': item['kind'], 'merge': True, 'cues': [c[:2] for c in cues]}
                 added += 1
+    if a.fill_gaps:
+        global LOOSE
+        LOOSE = True
+        for name in sorted(asr):
+            snd, item = cue_data['sounds'].get(name), items.get(name)
+            if not snd or not item:
+                continue
+            for ta, tb, _text in make_cues(asr[name], item.get('covered', ())):
+                if not any(min(tb, b) - max(ta, c) > 0.3 * (tb - ta) for c, b in snd['cues']):
+                    for c, b in snd['cues']:      # keep clear of the neighbours
+                        if c <= ta < b:
+                            ta = b
+                        if ta < c < tb:
+                            tb = c
+                    if tb - ta >= MIN_TICKS // 2:
+                        snd['cues'].append([ta, tb])
+                        added += 1
+        LOOSE = False
     cue_data['sounds'] = dict(sorted(cue_data['sounds'].items()))
     if added or a.rebuild_cues or not CUES.exists():
         CUES.write_text(json.dumps(cue_data, indent=1) + '\n', encoding='utf-8', newline='\n')
