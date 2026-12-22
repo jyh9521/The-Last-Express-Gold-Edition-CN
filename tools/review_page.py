@@ -42,6 +42,7 @@ def main():
     import numpy as np
     ap = argparse.ArgumentParser()
     ap.add_argument('--game', required=True)
+    ap.add_argument('--round', default='', help='审阅轮次：换一个值，页面上的通过/不通过记录从空白开始')
     a = ap.parse_args()
     game = Path(a.game)
     (OUT / 'img').mkdir(parents=True, exist_ok=True)
@@ -72,6 +73,9 @@ def main():
                 g = '书页、信件与文件'
             groups[g].append((n, what, jpeg(orig, 'orig_' + n), jpeg(new, 'zh_' + n)))
     nav, body = [], []
+    ver = f'?v={a.round}' if a.round else ''
+    rnd = f'（第 {a.round} 轮）' if a.round else ''
+    key = f'tle-review-{a.round}' if a.round else 'tle-review'
     for g, items in groups.items():
         if not items:
             continue
@@ -81,8 +85,8 @@ def main():
         for n, what, o, p in items:
             body.append(f'<section id="{html.escape(n)}"><h3>{html.escape(n)}'
                         f'<small>{html.escape(what)}</small></h3><div class="pair">'
-                        f'<figure><img loading="lazy" src="{o}"><figcaption>原版</figcaption></figure>'
-                        f'<figure><img loading="lazy" src="{p}"><figcaption>汉化版</figcaption></figure></div>'
+                        f'<figure><img loading="lazy" src="{o}{ver}"><figcaption>原版</figcaption></figure>'
+                        f'<figure><img loading="lazy" src="{p}{ver}"><figcaption>汉化版</figcaption></figure></div>'
                         f'<div class="verdict"><button class="ok">通过</button><button class="bad">不通过</button>'
                         f'<textarea placeholder="意见（选填）"></textarea></div></section>')
     doc = f"""<!DOCTYPE html>
@@ -112,13 +116,13 @@ section.pass h3::after{{content:" ✓ 通过";color:#5c5}} section.fail h3::afte
 #stat{{margin-left:8px;color:#ccc}} header button,header select{{font:inherit;margin-left:8px}}
 body.only-todo section.pass,body.only-fail section.pass,body.only-fail section:not(.fail){{display:none}}
 </style></head><body>
-<header><h1>《最后的快车：黄金版》图片汉化对照</h1><nav>{''.join(nav)}
+<header><h1>《最后的快车：黄金版》图片汉化对照{rnd}</h1><nav>{''.join(nav)}
 <label><input type="checkbox" onchange="document.body.classList.toggle('pix',this.checked)">放大时不平滑</label></nav>
 <div><span id="stat"></span><select id="show"><option value="">显示全部</option><option value="only-todo">只看未通过的</option><option value="only-fail">只看不通过</option></select>
 <button id="export">导出审阅结果</button><button id="clear">清空全部</button></div></header>
 <main>{''.join(body)}</main>
 <script>
-const KEY='tle-review', st=JSON.parse(localStorage.getItem(KEY)||'{{}}');
+const KEY='{key}', st=JSON.parse(localStorage.getItem(KEY)||'{{}}');
 const secs=[...document.querySelectorAll('main section')];
 function save(){{localStorage.setItem(KEY,JSON.stringify(st));stat();}}
 function paint(s){{const r=st[s.id]||{{}};s.classList.toggle('pass',r.v==='pass');s.classList.toggle('fail',r.v==='fail');}}
@@ -130,7 +134,7 @@ secs.forEach(s=>{{const r=st[s.id]||{{}},t=s.querySelector('textarea');t.value=r
  t.oninput=()=>{{st[s.id]=Object.assign(st[s.id]||{{}},{{note:t.value}});paint(s);save();}};}});
 document.getElementById('show').onchange=e=>{{document.body.classList.remove('only-todo','only-fail');if(e.target.value)document.body.classList.add(e.target.value);}};
 document.getElementById('export').onclick=()=>{{const out=secs.map(s=>({{image:s.id,verdict:(st[s.id]||{{}}).v||'',note:(st[s.id]||{{}}).note||''}})).filter(x=>x.verdict||x.note);
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{{type:'application/json'}}));a.download='tle-review.json';a.click();}};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{{type:'application/json'}}));a.download='{key}.json';a.click();}};
 document.getElementById('clear').onclick=()=>{{if(confirm('清空全部审阅结果？')){{for(const k in st)delete st[k];save();secs.forEach(s=>{{paint(s);s.querySelector('textarea').value='';}});}}}};
 stat();
 </script></body></html>"""
