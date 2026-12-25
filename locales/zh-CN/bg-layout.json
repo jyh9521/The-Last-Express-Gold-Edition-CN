@@ -4339,1230 +4339,169 @@
   "pass1": {
    "what": "conductor's report and passenger list, green sleeping car",
    "role": "other",
-   "style": "type",
-   "font": "NotoSerifSC[wght].ttf",
-   "ink": [
-    10,
-    10,
-    8
-   ],
-   "thresh": 0.06,
-   "kernel": 11,
-   "grow": 2,
+   "report": "pass1",
    "blocks": [
     {
-     "id": "h1",
-     "rect": [
-      60,
-      11,
-      420,
-      19
-     ],
-     "lines": [
-      [
-       14,
-       60,
-       420
-      ]
-     ],
-     "size": 14,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 900,
-     "align": "center",
-     "bold": 0.0,
-     "spread": 0.9
+     "id": "h1"
     },
     {
-     "id": "h2",
-     "rect": [
-      100,
-      18,
-      380,
-      28
-     ],
-     "lines": [
-      [
-       26,
-       100,
-       380
-      ]
-     ],
-     "size": 8,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 900,
-     "align": "center",
-     "bold": 0.0,
-     "spread": 0.5
+     "id": "h2"
     },
     {
-     "id": "h3",
-     "rect": [
-      120,
-      30,
-      360,
-      46
-     ],
-     "lines": [
-      [
-       40,
-       120,
-       360
-      ]
-     ],
-     "size": 14,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 900,
-     "align": "center",
-     "bold": 0.0,
-     "spread": 0.55
+     "id": "h3"
     },
     {
-     "id": "f1",
-     "rect": [
-      88,
-      59,
-      216,
-      71
-     ],
-     "lines": [
-      [
-       64,
-       88
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f1"
     },
     {
-     "id": "f2",
-     "rect": [
-      216,
-      59,
-      321,
-      71
-     ],
-     "lines": [
-      [
-       67,
-       220
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f2"
     },
     {
-     "id": "f3",
-     "rect": [
-      64,
-      78,
-      106,
-      91
-     ],
-     "lines": [
-      [
-       85,
-       66
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f3"
     },
     {
-     "id": "f4",
-     "rect": [
-      214,
-      78,
-      294,
-      91
-     ],
-     "lines": [
-      [
-       85,
-       216
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f4"
     },
     {
-     "id": "f5",
-     "rect": [
-      64,
-      92,
-      110,
-      105
-     ],
-     "lines": [
-      [
-       99,
-       66
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f5"
     },
     {
-     "id": "f6",
-     "rect": [
-      214,
-      92,
-      266,
-      105
-     ],
-     "lines": [
-      [
-       99,
-       216
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f6"
     },
     {
-     "id": "f7",
-     "rect": [
-      64,
-      107,
-      147,
-      120
-     ],
-     "lines": [
-      [
-       114,
-       66
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f7"
     },
     {
-     "id": "f8",
-     "rect": [
-      219,
-      107,
-      274,
-      120
-     ],
-     "lines": [
-      [
-       114,
-       221
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f8"
     },
     {
-     "id": "f9",
-     "rect": [
-      140,
-      124,
-      330,
-      139
-     ],
-     "lines": [
-      [
-       132,
-       140,
-       330
-      ]
-     ],
-     "size": 14,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 900,
-     "align": "center",
-     "bold": 0.0,
-     "spread": 0.4
+     "id": "f9"
     },
     {
-     "id": "c1",
-     "rect": [
-      60,
-      149,
-      110,
-      162
-     ],
-     "lines": [
-      [
-       156,
-       78
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "c1"
     },
     {
-     "id": "c2",
-     "rect": [
-      220,
-      149,
-      295,
-      162
-     ],
-     "lines": [
-      [
-       156,
-       223
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "c2"
     },
     {
-     "id": "c3",
-     "rect": [
-      345,
-      149,
-      390,
-      162
-     ],
-     "lines": [
-      [
-       156,
-       354
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "c3"
     },
     {
-     "id": "n1",
-     "rect": [
-      48,
-      163,
-      170,
-      240
-     ],
-     "lines": [
-      [
-       170,
-       49
-      ],
-      [
-       190,
-       49
-      ],
-      [
-       211,
-       49
-      ],
-      [
-       233,
-       49
-      ]
-     ],
-     "size": 12
+     "id": "n1"
     },
     {
-     "id": "n2",
-     "rect": [
-      48,
-      339,
-      170,
-      353
-     ],
-     "lines": [
-      [
-       346,
-       49
-      ]
-     ],
-     "size": 12
+     "id": "n2"
     },
     {
-     "id": "a1",
-     "rect": [
-      222,
-      163,
-      295,
-      240
-     ],
-     "lines": [
-      [
-       170,
-       223
-      ],
-      [
-       190,
-       223
-      ],
-      [
-       211,
-       223
-      ],
-      [
-       233,
-       223
-      ]
-     ],
-     "size": 12
+     "id": "a1"
     },
     {
-     "id": "a2",
-     "rect": [
-      222,
-      339,
-      295,
-      353
-     ],
-     "lines": [
-      [
-       346,
-       223
-      ]
-     ],
-     "size": 12
+     "id": "a2"
     },
     {
-     "id": "t1",
-     "rect": [
-      333,
-      163,
-      440,
-      240
-     ],
-     "lines": [
-      [
-       170,
-       334
-      ],
-      [
-       190,
-       334
-      ],
-      [
-       211,
-       334
-      ],
-      [
-       233,
-       334
-      ]
-     ],
-     "size": 12
+     "id": "t1"
     },
     {
-     "id": "t2",
-     "rect": [
-      333,
-      339,
-      440,
-      353
-     ],
-     "lines": [
-      [
-       346,
-       334
-      ]
-     ],
-     "size": 12
+     "id": "t2"
     },
     {
-     "id": "o0",
-     "rect": [
-      170,
-      405,
-      300,
-      424
-     ],
-     "lines": [
-      [
-       415,
-       170,
-       300
-      ]
-     ],
-     "size": 14,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 900,
-     "align": "center",
-     "bold": 0.0,
-     "spread": 0.4
+     "id": "o0"
     },
     {
-     "id": "o1",
-     "rect": [
-      52,
-      423,
-      115,
-      437
-     ],
-     "lines": [
-      [
-       430,
-       53
-      ]
-     ],
-     "size": 12,
-     "keep_lines": 30
+     "id": "o1"
     },
     {
-     "id": "o2",
-     "rect": [
-      333,
-      423,
-      440,
-      437
-     ],
-     "lines": [
-      [
-       430,
-       334
-      ]
-     ],
-     "size": 12,
-     "keep_lines": 30
+     "id": "o2"
     },
     {
-     "id": "o3",
-     "rect": [
-      48,
-      437,
-      340,
-      451
-     ],
-     "lines": [
-      [
-       444,
-       49
-      ]
-     ],
-     "size": 12,
-     "keep_lines": 30
+     "id": "o3"
     }
-   ],
-   "bold": 0.0,
-   "weight": 800,
-   "fill": "lama",
-   "paper_min": 30
+   ]
   },
   "pass2": {
    "what": "conductor's report and passenger list, red sleeping car",
    "role": "other",
-   "style": "type",
-   "font": "NotoSerifSC[wght].ttf",
-   "ink": [
-    10,
-    10,
-    8
+   "report": "pass2",
+   "plate": [
+    "pass1"
    ],
-   "thresh": 0.06,
-   "kernel": 11,
-   "grow": 2,
    "blocks": [
     {
-     "id": "h1",
-     "rect": [
-      60,
-      7,
-      420,
-      19
-     ],
-     "lines": [
-      [
-       11,
-       60,
-       420
-      ]
-     ],
-     "size": 14,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 900,
-     "align": "center",
-     "bold": 0.0,
-     "spread": 0.9
+     "id": "h1"
     },
     {
-     "id": "h2",
-     "rect": [
-      100,
-      18,
-      380,
-      28
-     ],
-     "lines": [
-      [
-       23,
-       100,
-       380
-      ]
-     ],
-     "size": 8,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 900,
-     "align": "center",
-     "bold": 0.0,
-     "spread": 0.5
+     "id": "h2"
     },
     {
-     "id": "h3",
-     "rect": [
-      120,
-      30,
-      360,
-      46
-     ],
-     "lines": [
-      [
-       37,
-       120,
-       360
-      ]
-     ],
-     "size": 14,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 900,
-     "align": "center",
-     "bold": 0.0,
-     "spread": 0.55
+     "id": "h3"
     },
     {
-     "id": "f1",
-     "rect": [
-      85,
-      56,
-      216,
-      68
-     ],
-     "lines": [
-      [
-       61,
-       85
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f1"
     },
     {
-     "id": "f2",
-     "rect": [
-      216,
-      58,
-      322,
-      71
-     ],
-     "lines": [
-      [
-       65,
-       220
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f2"
     },
     {
-     "id": "f3",
-     "rect": [
-      64,
-      74.5,
-      106,
-      87.5
-     ],
-     "lines": [
-      [
-       81.5,
-       66
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f3"
     },
     {
-     "id": "f4",
-     "rect": [
-      214,
-      74.5,
-      294,
-      87.5
-     ],
-     "lines": [
-      [
-       81.5,
-       216
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f4"
     },
     {
-     "id": "f5",
-     "rect": [
-      64,
-      88,
-      110,
-      101
-     ],
-     "lines": [
-      [
-       95,
-       66
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f5"
     },
     {
-     "id": "f6",
-     "rect": [
-      214,
-      88,
-      266,
-      101
-     ],
-     "lines": [
-      [
-       95,
-       216
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f6"
     },
     {
-     "id": "f7",
-     "rect": [
-      64,
-      104,
-      147,
-      117
-     ],
-     "lines": [
-      [
-       111,
-       66
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f7"
     },
     {
-     "id": "f8",
-     "rect": [
-      213,
-      104,
-      274,
-      117
-     ],
-     "lines": [
-      [
-       111,
-       221
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "f8"
     },
     {
-     "id": "f9",
-     "rect": [
-      140,
-      121,
-      330,
-      136
-     ],
-     "lines": [
-      [
-       129,
-       140,
-       330
-      ]
-     ],
-     "size": 14,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 900,
-     "align": "center",
-     "bold": 0.0,
-     "spread": 0.4
+     "id": "f9"
     },
     {
-     "id": "c1",
-     "rect": [
-      60,
-      146,
-      110,
-      159
-     ],
-     "lines": [
-      [
-       153,
-       75
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "c1"
     },
     {
-     "id": "c2",
-     "rect": [
-      220,
-      146,
-      295,
-      159
-     ],
-     "lines": [
-      [
-       153,
-       223
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "c2"
     },
     {
-     "id": "c3",
-     "rect": [
-      345,
-      146,
-      390,
-      159
-     ],
-     "lines": [
-      [
-       153,
-       351
-      ]
-     ],
-     "size": 12,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 800,
-     "bold": 0.0
+     "id": "c3"
     },
     {
-     "id": "n1",
-     "rect": [
-      46,
-      160,
-      222,
-      374.5
-     ],
-     "lines": [
-      [
-       167,
-       47
-      ],
-      [
-       185.5,
-       47
-      ],
-      [
-       206.5,
-       47
-      ],
-      [
-       227.5,
-       47
-      ],
-      [
-       240.5,
-       47
-      ],
-      [
-       261.5,
-       47
-      ],
-      [
-       274.5,
-       47
-      ],
-      [
-       296,
-       47
-      ],
-      [
-       318,
-       47
-      ],
-      [
-       331,
-       47
-      ],
-      [
-       355,
-       47
-      ],
-      [
-       367.5,
-       47
-      ]
-     ],
-     "size": 12
+     "id": "n1"
     },
     {
-     "id": "a1",
-     "rect": [
-      222,
-      160,
-      312,
-      374.5
-     ],
-     "lines": [
-      [
-       167,
-       223
-      ],
-      [
-       185.5,
-       223
-      ],
-      [
-       206.5,
-       223
-      ],
-      [
-       227.5,
-       223
-      ],
-      [
-       240.5,
-       223
-      ],
-      [
-       261.5,
-       223
-      ],
-      [
-       274.5,
-       223
-      ],
-      [
-       296,
-       223
-      ],
-      [
-       318,
-       223
-      ],
-      [
-       331,
-       223
-      ],
-      [
-       355,
-       223
-      ],
-      [
-       367.5,
-       223
-      ]
-     ],
-     "size": 12
+     "id": "a1"
     },
     {
-     "id": "t1",
-     "rect": [
-      331,
-      160,
-      440,
-      374.5
-     ],
-     "lines": [
-      [
-       167,
-       332
-      ],
-      [
-       185.5,
-       332
-      ],
-      [
-       206.5,
-       332
-      ],
-      [
-       227.5,
-       332
-      ],
-      [
-       240.5,
-       332
-      ],
-      [
-       261.5,
-       332
-      ],
-      [
-       274.5,
-       332
-      ],
-      [
-       296,
-       332
-      ],
-      [
-       318,
-       332
-      ],
-      [
-       331,
-       332
-      ],
-      [
-       355,
-       332
-      ],
-      [
-       367.5,
-       332
-      ]
-     ],
-     "size": 12
+     "id": "t1"
     },
     {
-     "id": "i1",
-     "rect": [
-      46,
-      383,
-      222,
-      397
-     ],
-     "lines": [
-      [
-       390,
-       47
-      ]
-     ],
-     "size": 12,
-     "en": "M.Jean Jaurès",
-     "zh": "让·饶勒斯先生"
+     "id": "i1"
     },
     {
-     "id": "i2",
-     "rect": [
-      222,
-      383,
-      312,
-      397
-     ],
-     "lines": [
-      [
-       390,
-       223
-      ]
-     ],
-     "size": 12,
-     "en": "Française",
-     "zh": "法国"
+     "id": "i2"
     },
     {
-     "id": "i3",
-     "rect": [
-      331,
-      383,
-      440,
-      397
-     ],
-     "lines": [
-      [
-       390,
-       332
-      ]
-     ],
-     "size": 12,
-     "en": "Paris - Vienne",
-     "zh": "巴黎—维也纳"
+     "id": "i3"
     },
     {
-     "id": "o0",
-     "rect": [
-      170,
-      403,
-      300,
-      421
-     ],
-     "lines": [
-      [
-       412,
-       170,
-       300
-      ]
-     ],
-     "size": 14,
-     "font": "NotoSansSC[wght].ttf",
-     "weight": 900,
-     "align": "center",
-     "bold": 0.0,
-     "spread": 0.4
+     "id": "o0"
     },
     {
-     "id": "o1",
-     "rect": [
-      46,
-      420,
-      420,
-      434
-     ],
-     "lines": [
-      [
-       427,
-       47
-      ]
-     ],
-     "size": 12
+     "id": "o1"
     },
     {
-     "id": "o2",
-     "rect": [
-      46,
-      435,
-      420,
-      449
-     ],
-     "lines": [
-      [
-       442,
-       47
-      ]
-     ],
-     "size": 12
+     "id": "o2"
     },
     {
-     "id": "o3",
-     "rect": [
-      50,
-      450,
-      330,
-      464
-     ],
-     "lines": [
-      [
-       457,
-       51
-      ]
-     ],
-     "size": 13,
-     "font": "LongCang-Regular.ttf",
-     "ink": [
-      26,
-      26,
-      40
-     ],
-     "bold": 0.5
+     "id": "o3"
     }
-   ],
-   "bold": 0.0,
-   "weight": 800,
-   "fill": "lama",
-   "marks": [
-    {
-     "pts": [
-      [
-       50,
-       431.5
-      ],
-      [
-       425,
-       431.5
-      ]
-     ],
-     "width": 1.0,
-     "ink": [
-      40,
-      36,
-      34
-     ],
-     "alpha": 0.5
-    },
-    {
-     "pts": [
-      [
-       50,
-       446.5
-      ],
-      [
-       425,
-       446.5
-      ]
-     ],
-     "width": 1.0,
-     "ink": [
-      40,
-      36,
-      34
-     ],
-     "alpha": 0.5
-    },
-    {
-     "pts": [
-      [
-       57,
-       461.5
-      ],
-      [
-       425,
-       461.5
-      ]
-     ],
-     "width": 1.0,
-     "ink": [
-      40,
-      36,
-      34
-     ],
-     "alpha": 0.5
-    },
-    {
-     "pts": [
-      [
-       35,
-       390.6
-      ],
-      [
-       423,
-       390.6
-      ]
-     ],
-     "width": 1.5,
-     "ink": [
-      20,
-      18,
-      16
-     ],
-     "alpha": 0.9
-    }
-   ],
-   "paper_min": 30
+   ]
   },
   "rebjrn02": {
    "what": "Rebecca's journal falling open on its first page (animation frame)",

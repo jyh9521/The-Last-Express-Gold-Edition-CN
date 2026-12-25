@@ -143,11 +143,15 @@ def page_texts(name, spec, targets, pages):
 def document_page(jpeg, spec, texts, plates=()):
     import cv2
     import numpy as np
-    from . import pagetext
+    from . import pagetext, reportpage
     img = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
     refs = [cv2.imdecode(np.frombuffer(p, np.uint8), cv2.IMREAD_COLOR) for p in plates]
-    out = pagetext.render(img, spec, texts, common.VENDOR_DIR / 'fonts', seed=spec.get('seed', 1), plates=refs)
-    ok, enc = cv2.imencode('.jpg', out, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    quality = 92
+    if spec.get('report'):
+        out, quality = reportpage.render(spec['report'], img, texts, common.VENDOR_DIR / 'fonts', refs), 95
+    else:
+        out = pagetext.render(img, spec, texts, common.VENDOR_DIR / 'fonts', seed=spec.get('seed', 1), plates=refs)
+    ok, enc = cv2.imencode('.jpg', out, [cv2.IMWRITE_JPEG_QUALITY, quality])
     if not ok:
         raise ValueError('JPEG encoding failed')
     return enc.tobytes()
