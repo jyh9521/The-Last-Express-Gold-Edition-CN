@@ -1,10 +1,24 @@
 # 《最后的快车：黄金版》简体中文汉化
 
-这是 Steam 版 *The Last Express Gold Edition*（Windows）的简体中文汉化工程。仓库里只有工具、翻译数据和文档，不含任何游戏文件；补丁要用你自己的正版游戏在本地生成。
+这是 Steam 版 *The Last Express Gold Edition*（Windows）的简体中文汉化工程。仓库里只有工具、翻译数据和文档，不含任何游戏文件。
 
 **当前状态：测试版（未经实机验收）。** 文本、字体和图片都能离线生成并通过数据校验，但还没有在游戏里逐项看过显示效果。已知限制见下文“覆盖范围”。
 
-## 快速开始
+## 安装包
+
+玩家请到 [Releases](https://github.com/jyh9521/The-Last-Express-Gold-Edition-CN/releases) 下载，运行后点“安装汉化”。
+
+`tools/build_installer.py` 把生成好的补丁打成一个带界面的安装程序，玩家不需要 Python，也不需要另装运行库。安装程序会自己找 Steam 里的游戏目录，可以安装、更新、修复和恢复原版，还可以顺手打开下文“全屏显示不全”的修正。它和 `tools/install.py` 用同一个备份目录，互相能识别。
+
+构建需要 MSVC 的 x86 生成工具，先运行过 `fetch_fonts.py` 和 `build.py`：
+
+```powershell
+python tools/build_installer.py --version 0.1.0
+```
+
+结果在 `dist/`。标题写在 `tools/build_installer.py` 的 `TITLE`，界面图片由 `tools/draw_installer.py` 画出，图上的标题在它的 `TITLE` 和 `SUBTITLE`。`python tests/test_installer.py` 用虚构的小文件测试安装、更新、冲突和中断恢复。
+
+## 从源码构建
 
 需要：
 

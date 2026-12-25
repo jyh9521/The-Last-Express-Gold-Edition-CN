@@ -1,0 +1,48 @@
+#pragma code_page(65001)
+#include <windows.h>
+#include "resource.h"
+#include "version.h"
+
+LANGUAGE LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED
+1 RT_MANIFEST "installer.manifest"
+IDI_APP ICON "app.ico"
+IDR_CAB RCDATA "payload.cab"
+IDR_INFO RCDATA "payload.txt"
+IDR_PANEL RCDATA "panel.png"
+IDR_FONT RCDATA "ui.ttf"
+#include "frames.rc"
+
+1 VERSIONINFO
+FILEVERSION VERSION_NUMBERS
+PRODUCTVERSION VERSION_NUMBERS
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+{
+    BLOCK "StringFileInfo" {
+        BLOCK "080404b0" {
+            VALUE "FileDescription", TITLE_TEXT
+            VALUE "ProductName", TITLE_TEXT
+            VALUE "FileVersion", VERSION_TEXT
+            VALUE "ProductVersion", VERSION_TEXT
+        }
+    }
+    BLOCK "VarFileInfo" { VALUE "Translation", 0x0804, 1200 }
+}
+
+// main.cpp puts the window and everything in it in the places from resource.h.
+IDD_MAIN DIALOGEX 0, 0, 300, 200
+STYLE DS_MODALFRAME | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN
+EXSTYLE WS_EX_APPWINDOW
+CAPTION TITLE_TEXT
+FONT 9, "Microsoft YaHei UI", 400, 0, 134
+{
+    LTEXT "游戏目录", -1, 0, 0, 0, 0, NOT WS_VISIBLE
+    CONTROL "", IDC_FOLDER, "Edit", ES_AUTOHSCROLL | WS_TABSTOP, 0, 0, 10, 10
+    CONTROL "更改(&B)", IDC_BROWSE, "Button", BS_OWNERDRAW | WS_TABSTOP, 0, 0, 10, 10
+    CONTROL "修正高分屏下全屏显示不全(&D)", IDC_SCALING, "Button", BS_OWNERDRAW | WS_TABSTOP, 0, 0, 10, 10
+    CONTROL "", IDC_STATUS, "Static", SS_OWNERDRAW | SS_NOPREFIX, 0, 0, 10, 10
+    CONTROL "安装汉化(&I)", IDC_INSTALL, "Button", BS_OWNERDRAW | WS_TABSTOP, 0, 0, 10, 10
+    CONTROL "恢复原版(&U)", IDC_REMOVE, "Button", BS_OWNERDRAW | WS_TABSTOP, 0, 0, 10, 10
+    CONTROL "伯翎飞云", IDC_AUTHOR, "Button", BS_OWNERDRAW | WS_TABSTOP, 0, 0, 10, 10
+    CONTROL "关闭(&C)", IDCANCEL, "Button", BS_OWNERDRAW | WS_TABSTOP, 0, 0, 10, 10
+}
