@@ -18,6 +18,8 @@ IMAGES = {
     'res/menus/main/title_select.png': ('title', 'Select Game', 'save-slot screen title'),
     'res/menus/settings/title_options.png': ('title', 'Settings', 'settings screen title'),
     'res/menus/ingame/title_bonus.png': ('title', 'Bonus', 'bonus screen title'),
+    'res/menus/ingame/backgroundInventory-iPad.png': ('inventory', 'Inventory', 'title painted on the inventory screen background'),
+    'res/menus/ingame/back.png': ('button', 'Back', 'back button'),
     'res/menus/ingame/continue.png': ('button', 'Continue', 'in-game menu button, enabled'),
     'res/menus/ingame/continue_off.png': ('button', 'Continue', 'in-game menu button, disabled'),
     'res/menus/ingame/quit.png': ('button', 'Menu', 'in-game menu button (returns to main menu), enabled'),
@@ -103,6 +105,35 @@ def make_title(orig, text):
     res.alpha_composite(edge)
     res.alpha_composite(face)
     return res
+
+
+def make_inventory(orig, text):
+    """The inventory screen: its title is painted on the half-transparent backdrop above the
+    two shelves. The lettering and its glow are replaced row by row from the backdrop on either
+    side (the shelf's shadow reaches up into the lowest rows), and the Chinese title is set
+    where the English one was, at its height."""
+    import numpy as np
+    a = np.asarray(orig.convert('RGBA')).copy()
+    plain = a[2, 2].astype(int)
+    diff = np.abs(a.astype(int) - plain).sum(2) > 0
+    full = np.nonzero(diff.all(1))[0]
+    band = int(full[0]) if len(full) else a.shape[0] // 8    # first row of the shelf
+    mid = a.shape[1] // 2
+    cols = np.nonzero(diff[:band - 14, mid - mid // 2:mid + mid // 2].any(0))[0] + mid - mid // 2
+    rows = np.nonzero(diff[:band - 14, cols[0]:cols[-1] + 1].any(1))[0]
+    x0, x1, y0, y1 = int(cols[0]) - 16, int(cols[-1]) + 17, int(rows[0]), int(rows[-1]) + 1
+    glow = np.nonzero(diff[:band - 1, 8:-8].any(0))[0] + 8     # the glow spreads wider than the letters
+    gx0, gx1 = int(glow[0]) - 2, int(glow[-1]) + 3
+    t = np.linspace(0, 1, gx1 - gx0)[None, :, None]
+    low = band      # the capital's shadow also falls on the shelf's own shadow, down to the rail
+    while not a[low, 4, :3].any():
+        low += 1
+    a[:low, gx0:gx1] = np.round(a[:low, gx0 - 1:gx0] * (1 - t) + a[:low, gx1:gx1 + 1] * t)
+    out = Image.fromarray(a)
+    h = y1 - y0
+    title = make_title(Image.new('RGBA', (x1 - x0 + 80, int(h / 0.62)), (0, 0, 0, 0)), text)
+    out.alpha_composite(title, ((x0 + x1 - title.width) // 2, (y0 + y1 - title.height) // 2))
+    return out
 
 
 def lum(p):
@@ -285,7 +316,7 @@ def build_images(gdir, payload, used_text):
             data = make_map(gdir / rel, text)
         else:
             orig = Image.open(gdir / rel).convert('RGBA')
-            out = make_title(orig, text) if kind == 'title' else make_button(orig, text)
+            out = {'title': make_title, 'inventory': make_inventory}.get(kind, make_button)(orig, text)
             buf = io.BytesIO()
             out.save(buf, 'PNG', optimize=True)
             data = buf.getvalue()
@@ -293,4 +324,43 @@ def build_images(gdir, payload, used_text):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
         report[rel] = f'{kind} "{text}"'
+    return report
+
+
+# Inventory icons that are small copies of a document page: icon -> (page in BG.zip, the
+# 2x3 map from page pixels to icon pixels, measured once by matching the two pictures)
+ICONS = {
+    'res/cursor/Cur17.png': ('teltylr0', (0.4229, -0.0051, -17.788, 0.0007, 0.4151, -2.049)),
+    'res/cursor/Cur18.png': ('pass1', (0.3124, 0.0, 6.297, -0.0003, 0.3128, 5.341)),
+    'res/cursor/Cur19.png': ('clipping', (0.3365, 0.0001, 2.235, 0.0001, 0.3365, 0.421)),
+    'res/cursor/Cur21.png': ('timetbcu', (0.3128, 0.0002, 6.184, 0.0002, 0.3128, 5.235)),
+}
+
+
+def build_icons(gdir, payload, pages, bg_zip):
+    """The icon keeps its own light, frame and transparency; only what changed on the page
+    (the writing) is carried over, as the difference between the translated page and the
+    original one, both brought down to the icon's size."""
+    import zipfile
+    import cv2
+    import numpy as np
+    report = {}
+    with zipfile.ZipFile(gdir / bg_zip) as z:
+        for rel, (page, m) in ICONS.items():
+            entry = f'EN/{page}.BG'
+            if entry not in pages:
+                continue
+            icon = np.asarray(Image.open(gdir / rel).convert('RGBA')).astype(np.float32)
+            mat = np.float32(m).reshape(2, 3)
+            size = (icon.shape[1], icon.shape[0])
+            small = [cv2.warpAffine(cv2.imdecode(np.frombuffer(d[16:], np.uint8), cv2.IMREAD_COLOR), mat, size,
+                                    flags=cv2.INTER_AREA).astype(np.float32)[..., ::-1]
+                     for d in (z.read(entry), pages[entry])]
+            icon[..., :3] = np.clip(icon[..., :3] + small[1] - small[0], 0, 255)
+            buf = io.BytesIO()
+            Image.fromarray(icon.astype(np.uint8)).save(buf, 'PNG', optimize=True)
+            dest = payload / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(buf.getvalue())
+            report[rel] = f'icon of {page}'
     return report

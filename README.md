@@ -13,7 +13,7 @@
 构建需要 MSVC 的 x86 生成工具，先运行过 `fetch_fonts.py` 和 `build.py`：
 
 ```powershell
-python tools/build_installer.py --version 0.1.0
+python tools/build_installer.py --version 0.1.2
 ```
 
 结果在 `dist/`。标题写在 `tools/build_installer.py` 的 `TITLE`，界面图片由 `tools/draw_installer.py` 画出，图上的标题在它的 `TITLE` 和 `SUBTITLE`。`python tests/test_installer.py` 用虚构的小文件测试安装、更新、冲突和中断恢复。

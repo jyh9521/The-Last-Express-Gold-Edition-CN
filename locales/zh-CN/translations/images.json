@@ -40,6 +40,30 @@
    "reason": ""
   },
   {
+   "id": "image:res/menus/ingame/backgroundInventory-iPad.png",
+   "resource": "res/menus/ingame/backgroundInventory-iPad.png",
+   "context": "image lettering; title painted on the inventory screen background",
+   "text_role": "other",
+   "source_sha256": "758f487fe8e9fcc59cec4694d95a9032224f967b29f39543a1fb04e2901b079e",
+   "target": "物品栏",
+   "disposition": "translated",
+   "review": "draft",
+   "review_source_sha256": null,
+   "reason": ""
+  },
+  {
+   "id": "image:res/menus/ingame/back.png",
+   "resource": "res/menus/ingame/back.png",
+   "context": "image lettering; back button",
+   "text_role": "other",
+   "source_sha256": "76900f1bfd16c8d4dd3d25e6f46638d7165aee23883ccea6bfe071c514421769",
+   "target": "返回",
+   "disposition": "translated",
+   "review": "draft",
+   "review_source_sha256": null,
+   "reason": ""
+  },
+  {
    "id": "image:res/menus/ingame/continue.png",
    "resource": "res/menus/ingame/continue.png",
    "context": "image lettering; in-game menu button, enabled",

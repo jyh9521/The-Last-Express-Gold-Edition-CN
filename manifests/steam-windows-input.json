@@ -119,6 +119,30 @@
    "role": "TTF label font"
   },
   {
+   "path": "res/cursor/Cur17.png",
+   "size": 22218,
+   "sha256": "7d69cc3a7769bec9149ce7b0dcdc43f564c9fdb51269167ad195444468be0533",
+   "role": "inventory icon made from a document page"
+  },
+  {
+   "path": "res/cursor/Cur18.png",
+   "size": 36276,
+   "sha256": "fc4bdff2aa41cb5b2e4c818efe5ade964627a63da5637c10167c31665b7155ea",
+   "role": "inventory icon made from a document page"
+  },
+  {
+   "path": "res/cursor/Cur19.png",
+   "size": 36374,
+   "sha256": "c183c6de5df0ee4bad1ae0e2a13f778222630c773fddca3574cbce923cf2c97f",
+   "role": "inventory icon made from a document page"
+  },
+  {
+   "path": "res/cursor/Cur21.png",
+   "size": 47346,
+   "sha256": "51d49c6dc840476bd77bbfc4fd643a3499dd0daefcab48ff380a8d46f782dc37",
+   "role": "inventory icon made from a document page"
+  },
+  {
    "path": "res/menus/bio/bio_en.xml",
    "size": 7141,
    "sha256": "e7aa00f16ff80d7ba4642785f55cd96caed0eacc8e9ee4cf8c7a9712729d67a4",
@@ -153,6 +177,18 @@
    "size": 7384,
    "sha256": "0b94ba0ab8b3ec9c70ed3d3a598ad0640680326be7c10786ffea3531fa7c00ee",
    "role": "mobile tutorial variant"
+  },
+  {
+   "path": "res/menus/ingame/back.png",
+   "size": 12081,
+   "sha256": "ba3700a168ff2f3b3820e09476639b1753ca3ff78bddcedc572118fb5130430e",
+   "role": "button image"
+  },
+  {
+   "path": "res/menus/ingame/backgroundInventory-iPad.png",
+   "size": 453266,
+   "sha256": "4e403e57aacbba30cf702a7b6ed95101a61b2f83f46ae05ce60d45183e0b9635",
+   "role": "inventory screen background with its title"
   },
   {
    "path": "res/menus/ingame/continue.png",

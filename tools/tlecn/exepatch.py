@@ -30,6 +30,10 @@
    simply had no text. With English speech subtitled too, the player hears talk they cannot
    read (reported 2026-12-22). The threshold is lowered to 1: every audible sound qualifies,
    and the louder or more important one still wins when several play at once.
+3d. Subtitle display. The routine that picked the one sound to subtitle and the code that
+   wrote its two lines into the on-screen labels are replaced by src/subtitles/subtitles.cpp,
+   compiled by subhook.py and appended as two sections: several sounds at once, one colour per
+   line. Patches 1 and 3c and the redraw patch stay in place but their code is no longer reached.
 4. ASLR is turned off (DYNAMIC_BASE cleared), because the new code carries absolute addresses
    that have no relocation entries, and the old relocation entries inside the replaced range
    would otherwise corrupt it.
@@ -126,12 +130,35 @@ SUB_VOLUME_AT = 0x4EFDC2
 SUB_VOLUME_OLD = bytes.fromhex('83e21f83fa067226')   # and edx,1Fh; cmp edx,6; jb skip
 SUB_VOLUME_NEW = bytes.fromhex('83e21f83fa017226')   # cmp edx,1
 
+# 0x4EF8C0 puts a cue's two lines on screen, but returns early when a subtitle is already
+# showing; the caller only clears the old one when it falls in a gap between cues. The
+# original files always leave a gap. Cues that follow each other without one kept the
+# first cue on screen for the whole run, so the test is removed.
+SUB_REDRAW_AT = 0x4EF951
+SUB_REDRAW_OLD = bytes.fromhex('0f8594000000')        # jne return
+SUB_REDRAW_NEW = b'\x90' * 6
+
+# The subtitle display (src/subtitles/subtitles.cpp, compiled by subhook.py) lives in a new
+# section; three places in the game's code are pointed at it.
+HOOK_TICK_AT = 0x4EFD30                                # the routine that picked one sound
+HOOK_TICK_OLD = bytes.fromhex('558bec83ec1c')
+HOOK_DRAW_AT = 0x425DC0                                # the layer's update, after its checks
+HOOK_DRAW_OLD = bytes.fromhex('80be44010000000f848d000000')
+HOOK_RESET_AT = 0x425B11                               # the layer's set-up
+HOOK_RESET_OLD = bytes.fromhex('c6834401000000')       # mov byte [ebx+0x144],0
+SECTION_NAMES = (b'.tlecn\0\0', b'.tledat\0')
+
 SLOT_SITES = {  # slot number -> (original string VA, push imm32 site)
     1: (0x553594, 0x42A7C7),
     2: (0x553580, 0x42A851),
     3: (0x5535BC, 0x42A8F9),
     4: (0x5535A8, 0x42A99E),
 }
+
+
+def _rel(at, opcode_len, target):
+    """rel32 operand of a call or jmp placed at `at`."""
+    return struct.pack('<i', target - (at + opcode_len + 4))
 
 
 class _Image:
@@ -168,9 +195,46 @@ class _Image:
         return bytes(self.d[o:self.d.index(0, o)])
 
 
-def patch(data, slot_texts):
-    """Return the patched executable. slot_texts: {1..4: 'translated slot text'}."""
+def add_section(data, name, va, blob, vsize, writable):
+    """Append a section at `va` (the first free page): code, or data that can be written."""
+    d = bytearray(data)
+    pe = struct.unpack_from('<I', d, 0x3C)[0]
+    n = struct.unpack_from('<H', d, pe + 6)[0]
+    opt = pe + 24
+    first = opt + struct.unpack_from('<H', d, pe + 20)[0]
+    salign, falign = struct.unpack_from('<II', d, opt + 32)
+    headers = struct.unpack_from('<I', d, opt + 60)[0]
+    new = first + 40 * n
+    if new + 40 > headers or any(d[new:new + 40]):
+        raise ValueError('no room for another section header')
+    image_size = struct.unpack_from('<I', d, opt + 56)[0]
+    if va - IMAGE_BASE != image_size or len(d) % falign:
+        raise ValueError('the new section does not follow the last one')
+    raw = blob + b'\0' * (-len(blob) % falign)
+    d[new:new + 40] = struct.pack('<8sIIIIIIHHI', name, vsize, va - IMAGE_BASE, len(raw), len(d),
+                                  0, 0, 0, 0, 0xC0000040 if writable else 0x60000020)
+    struct.pack_into('<H', d, pe + 6, n + 1)
+    struct.pack_into('<I', d, opt + 56, image_size + ((vsize + salign - 1) & -salign))
+    return bytes(d + raw)
+
+
+def patch(data, slot_texts, hook=None):
+    """Return the patched executable. slot_texts: {1..4: 'translated slot text'}.
+    hook: (sections, {symbol: address}) from subhook, or None."""
+    if hook:
+        sections, sym = hook
+        for name, (_n, va, vsize, blob, writable) in zip(SECTION_NAMES, sections):
+            data = add_section(data, name, va, blob, vsize, writable)
     im = _Image(data)
+    if hook:
+        for at, old, code in (
+                (HOOK_TICK_AT, HOOK_TICK_OLD, b'\xe9' + _rel(HOOK_TICK_AT, 1, sym['tle_tick'])),
+                (HOOK_DRAW_AT, HOOK_DRAW_OLD,
+                 b'\x8b\xce\xe8' + _rel(HOOK_DRAW_AT, 3, sym['@tle_draw@4']) + b'\x5e\xc2\x04\x00'),
+                (HOOK_RESET_AT, HOOK_RESET_OLD, b'\xe8' + _rel(HOOK_RESET_AT, 1, sym['tle_reset']) + b'\x90\x90')):
+            if im.get(at, len(old)) != old:
+                raise ValueError(f'unexpected code at {at:#x}')
+            im.put(at, code)
     if im.get(SUB_START, len(SUB_ORIGINAL_HEAD)) != SUB_ORIGINAL_HEAD:
         raise ValueError('subtitle routine not found at the expected address')
     room = SUB_END - SUB_START
@@ -229,6 +293,9 @@ def patch(data, slot_texts):
     if im.get(SUB_VOLUME_AT, 8) != SUB_VOLUME_OLD:
         raise ValueError('unexpected code at the subtitle loudness check')
     im.put(SUB_VOLUME_AT, SUB_VOLUME_NEW)
+    if im.get(SUB_REDRAW_AT, 6) != SUB_REDRAW_OLD:
+        raise ValueError('unexpected code at the subtitle redraw test')
+    im.put(SUB_REDRAW_AT, SUB_REDRAW_NEW)
     flags = struct.unpack_from('<H', im.d, im.dllchar)[0]
     struct.pack_into('<H', im.d, im.dllchar, flags & ~0x0040)
     return bytes(im.d)
@@ -242,6 +309,8 @@ def patched_ranges():
     r += [(site, 4) for _o, site in SLOT_SITES.values()]
     r += [(PATH_ALLOC_AT, 7)]
     r += [(SUB_VOLUME_AT, 8)]
+    r += [(SUB_REDRAW_AT, 6)]
+    r += [(HOOK_TICK_AT, 5), (HOOK_DRAW_AT, 11), (HOOK_RESET_AT, 7)]
     r += [(site, 6) for site in CREATE_CALLS + SETFONT_CALLS]
     r += [(site, 6) for site, _i, _r in REG_LOADS]
     return r

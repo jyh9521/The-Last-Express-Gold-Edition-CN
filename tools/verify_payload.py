@@ -98,10 +98,12 @@ def check_sbe(gdir, errors, texts):
             stem = a.filename.split('/', 1)[1].rsplit('.', 1)[0].upper()
             if stem in merged:
                 rows = merged.pop(stem)
-                if [c[:2] for c in cn] != [c[:2] for c in sorted(co + rows, key=lambda c: (c[0], c[1]))]:
+                if [c[0] for c in cn] != [c[0] for c in sorted(co + rows, key=lambda c: (c[0], c[1]))]:
                     errors.append(f'SBE.zip: merged cues out of place in {a.filename}')
                     continue
-                if any(r not in cn for r in rows):
+                import build  # noqa: E402
+                both = build.no_overlap(sorted([list(c) for c in co] + rows, key=lambda c: (c[0], c[1])), stem)
+                if any(r not in cn for r in rows) or [c[:2] for c in cn] != [c[:2] for c in both]:
                     errors.append(f'SBE.zip: {a.filename} differs from voice cues/translations')
                 texts.extend(r[2] + r[3] for r in rows)
                 cn = [c for c in cn if c not in rows]
@@ -117,7 +119,7 @@ def check_sbe(gdir, errors, texts):
                 tgt = tmap.get(f'sbe:{base}:{i + 1:02d}')
                 if tgt is not None:
                     top, bottom = (tgt.split('\n') + [''])[:2]
-                    if (cue[2], cue[3]) != (formats.sbe_codes(top), formats.sbe_codes(bottom)):
+                    if (cue[2], cue[3]) != build.cue_codes(f'sbe:{base}:{i + 1:02d}', top, bottom):
                         errors.append(f'SBE.zip: {base} cue {i + 1} text differs from target')
                 texts.append(cue[2] + cue[3])
         if merged:
@@ -139,12 +141,12 @@ def check_voice(zn, added, errors, texts):
             t = tmap.get(f'voice:{name}:{i + 1:02d}')
             if t:
                 top, bottom = (t.split('\n') + [''])[:2]
-                rows.append([start, stop, formats.sbe_codes(top), formats.sbe_codes(bottom)])
+                rows.append([start, stop, *build.cue_codes(f'voice:{name}:{i + 1:02d}', top, bottom)])
         rows.sort(key=lambda r: (r[0], r[1]))    # as build.py: later cues sit at the end of the list
         if rows and snd.get('merge'):
             merged[name.upper()] = rows
         elif rows:
-            expected[f'{R.SBE_LANG}/{name.upper()}.SBE'] = rows
+            expected[f'{R.SBE_LANG}/{name.upper()}.SBE'] = build.no_overlap(rows, name)
     if sorted(i.filename for i in added) != sorted(expected):
         errors.append(f'SBE.zip: added entries {len(added)} do not match voice cues {len(expected)}')
         return merged
@@ -160,7 +162,7 @@ def check_voice(zn, added, errors, texts):
 
 
 def check_fonts(errors, texts):
-    needed = {c for c in ''.join(texts) if ord(c) >= 32} - {'\x00'}
+    needed = {c for c in ''.join(texts) if ord(c) >= 32 and not 0xE000 <= ord(c) < 0xE040} - {'\x00'}
     for fnt_rel in fonts_config.BMFONTS:
         font = parse_fnt((PAYLOAD / fnt_rel).read_text(encoding='utf-8'))
         have = {chr(i) for i in font['chars']}
@@ -179,11 +181,18 @@ def check_exe(gdir, errors):
     import struct
     orig = (gdir / 'TheLastExpressSteam.exe').read_bytes()
     new = (PAYLOAD / 'TheLastExpressSteam.exe').read_bytes()
-    if len(orig) != len(new):
-        errors.append('exe: size changed')
+    pe = struct.unpack_from('<I', orig, 0x3C)[0]
+    n_sec = struct.unpack_from('<H', orig, pe + 6)[0]
+    new_header = pe + 24 + struct.unpack_from('<H', orig, pe + 20)[0] + 40 * n_sec
+    if struct.unpack_from('<H', new, pe + 6)[0] != n_sec + 2 or len(new) <= len(orig):
+        errors.append('exe: the sections with the subtitle code are missing')
         return
+    name, vsize, rva, rsize, raw = struct.unpack_from('<8sIIII', new, new_header)
+    name2, _vs2, _rva2, rsize2, raw2 = struct.unpack_from('<8sIIII', new, new_header + 40)
+    if (name, name2) != exepatch.SECTION_NAMES or raw != len(orig) or raw2 != raw + rsize or raw2 + rsize2 != len(new):
+        errors.append('exe: the new sections are not the appended data')
     im = exepatch._Image(orig)
-    allowed = set()
+    allowed = set(range(pe + 6, pe + 8)) | set(range(pe + 24 + 56, pe + 24 + 60)) | set(range(new_header, new_header + 80))
     for va, n in exepatch.patched_ranges():
         o = im.off(va)
         allowed.update(range(o, o + n))
@@ -194,6 +203,12 @@ def check_exe(gdir, errors):
     nim = exepatch._Image(new)
     if nim.get(exepatch.SUB_START, len(exepatch.SUBTITLE_CODE)) != exepatch.SUBTITLE_CODE:
         errors.append('exe: subtitle code not in place')
+    lo, hi = exepatch.IMAGE_BASE + rva, exepatch.IMAGE_BASE + rva + vsize
+    tick = exepatch.HOOK_TICK_AT + 5 + struct.unpack('<i', nim.get(exepatch.HOOK_TICK_AT + 1, 4))[0]
+    draw = exepatch.HOOK_DRAW_AT + 7 + struct.unpack('<i', nim.get(exepatch.HOOK_DRAW_AT + 3, 4))[0]
+    reset = exepatch.HOOK_RESET_AT + 5 + struct.unpack('<i', nim.get(exepatch.HOOK_RESET_AT + 1, 4))[0]
+    if nim.get(exepatch.HOOK_TICK_AT, 1) != b'\xe9' or not all(lo <= t < hi for t in (tick, draw, reset)):
+        errors.append('exe: the subtitle hooks do not lead into the new section')
     if nim.get(exepatch.PATH_ALLOC_AT, 7) != exepatch.PATH_ALLOC_NEW:
         errors.append('exe: save-path allocation fix not in place')
     if struct.unpack_from('<H', new, im.dllchar)[0] & 0x40:
@@ -212,7 +227,7 @@ def check_exe(gdir, errors):
 
 def check_ttfs(errors, texts):
     from fontTools.ttLib import TTFont
-    needed = {ord(c) for c in ''.join(texts) if ord(c) >= 32}
+    needed = {ord(c) for c in ''.join(texts) if ord(c) >= 32 and not 0xE000 <= ord(c) < 0xE040}   # colour codes
     for rel in fonts_config.TTFS:
         font = TTFont(str(PAYLOAD / rel))
         cmap = font.getBestCmap()

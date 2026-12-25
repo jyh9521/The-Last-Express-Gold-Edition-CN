@@ -8,6 +8,7 @@ The result is described by build/payload-manifest.json, which install.py consume
 import argparse
 import io
 import json
+import re
 import shutil
 import sys
 import zipfile
@@ -16,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from tlecn import common, formats, resources as R, text as T  # noqa: E402
-from tlecn import bgimages, bmfont, exepatch, fonts_config, images, zippatch  # noqa: E402
+from tlecn import bgimages, bmfont, exepatch, fonts_config, images, subhook, zippatch  # noqa: E402
 
 PAYLOAD = common.BUILD_DIR / 'payload'
 VOICE_CUES = common.LOCALE_DIR / 'voice-cues.json'
@@ -122,12 +123,12 @@ def build_sbe(gdir, used_text):
                     for line in (top, bottom):
                         if T.display_width(line) > SUBTITLE_MAX_WIDTH:
                             raise ValueError(f'subtitle line too wide in {base} cue {i + 1}: {line!r}')
-                    cue[2], cue[3] = formats.sbe_codes(top), formats.sbe_codes(bottom)
+                    cue[2], cue[3] = cue_codes(f'sbe:{base}:{i + 1:02d}', top, bottom)
                     used_text.append(top + bottom)
                     touched = True
                 extra = merge.pop(base.upper(), None)
                 if extra:
-                    cues = sorted(cues + extra, key=lambda c: (c[0], c[1]))
+                    cues = no_overlap(sorted(cues + extra, key=lambda c: (c[0], c[1])), base)
                     touched = True
                 if touched:
                     data = formats.sbe_build(cues)
@@ -148,6 +149,63 @@ def build_sbe(gdir, used_text):
         raise ValueError(f'voice cues marked merge but no SBE in the game: {sorted(merge)}')
     write(R.SBE_ZIP, buf.getvalue())
     return {R.SBE_ZIP: changed, R.SBE_ZIP + ' (new voice subtitles)': len(voice)}
+
+
+SPEAKERS = common.LOCALE_DIR / 'speakers.json'
+
+
+def load_speakers():
+    """speakers.json: who says each subtitle line, and the colour of each speaker.
+    Returns ([(r, g, b)] palette with the default colour first, {cue id: [palette index per line]})."""
+    doc = json.loads(SPEAKERS.read_text(encoding='utf-8'))
+    order = list(doc['speakers'])
+    palette = [tuple(int(doc['default'][i:i + 2], 16) for i in (1, 3, 5))]
+    for key in order:
+        color = doc['speakers'][key]['color']
+        if not re.fullmatch(r'#[0-9A-Fa-f]{6}', color):
+            raise ValueError(f'speakers.json: bad colour for {key}: {color!r}')
+        palette.append(tuple(int(color[i:i + 2], 16) for i in (1, 3, 5)))
+    lines = {}
+    for cue_id, who in doc['lines'].items():
+        names = who.split('/')
+        if len(names) > 2 or any(n not in doc['speakers'] for n in names):
+            raise ValueError(f'speakers.json: {cue_id}: unknown speaker in {who!r}')
+        lines[cue_id] = [order.index(n) + 1 for n in names]
+    return palette, lines
+
+
+_speaker_lines = None
+
+
+def cue_codes(cue_id, top, bottom):
+    """The two lines of a cue as SBE code units. A line may start with the code unit
+    0xE000+n: the patched executable shows that line in colour n of the palette; the
+    bottom line takes the colour of the top one unless it has a code of its own."""
+    global _speaker_lines
+    if _speaker_lines is None:
+        _speaker_lines = load_speakers()[1]
+    who = _speaker_lines.get(cue_id, [])
+    if len(who) == 2 and not (top and bottom):
+        raise ValueError(f'speakers.json: {cue_id} names two speakers but has one line')
+    top_c, bottom_c = formats.sbe_codes(top), formats.sbe_codes(bottom)
+    if who:
+        top_c = chr(0xE000 + who[0]) + top_c
+    if len(who) == 2 and who[1] != who[0]:
+        bottom_c = chr(0xE000 + who[1]) + bottom_c
+    return top_c, bottom_c
+
+
+def no_overlap(cues, name):
+    """The game shows the first cue whose end lies after the current time, so a cue that
+    runs into the next one hides the start of that one. Rounding to cutscene ticks can
+    leave a one-tick overlap: the earlier cue is cut there. A larger overlap is an error
+    in the cue times."""
+    for a, b in zip(cues, cues[1:]):
+        if a[1] > b[0]:
+            if a[1] - b[0] > 2 or b[0] <= a[0]:
+                raise ValueError(f'subtitle cues overlap in {name}: {a[:2]} and {b[:2]}')
+            a[1] = b[0]
+    return cues
 
 
 def sbe_ticks(kind, start, stop):
@@ -184,13 +242,13 @@ def voice_sbe(existing, used_text):
             for line in (top, bottom):
                 if T.display_width(line) > SUBTITLE_MAX_WIDTH:
                     raise ValueError(f'voice subtitle line too wide in {name} cue {i + 1}: {line!r}')
-            rows.append([start, stop, formats.sbe_codes(top), formats.sbe_codes(bottom)])
+            rows.append([start, stop, *cue_codes(f'voice:{name}:{i + 1:02d}', top, bottom)])
             used_text.append(top + bottom)
         rows.sort(key=lambda r: (r[0], r[1]))    # cues added later sit at the end of the list
         if rows and snd.get('merge'):
             merge[name.upper()] = rows
         elif rows:
-            out.append((sbe_name, formats.sbe_build(rows)))
+            out.append((sbe_name, formats.sbe_build(no_overlap(rows, name))))
     return out, merge
 
 
@@ -210,15 +268,19 @@ def build_bg(gdir):
     write(bgimages.BG_ZIP + TAIL_SUFFIX, tail)
     entry = {'path': bgimages.BG_ZIP, 'operation': 'tail', 'keep': keep, 'sha256': sha, 'size': size,
              'tail': bgimages.BG_ZIP + TAIL_SUFFIX, 'tail_sha256': common.sha256_bytes(tail)}
-    return {bgimages.BG_ZIP: f'{len(pages)} pages'}, [entry]
+    report = {bgimages.BG_ZIP: f'{len(pages)} pages'}
+    report.update(images.build_icons(gdir, PAYLOAD, pages, bgimages.BG_ZIP))
+    return report, [entry]
 
 
 def build_exe(gdir):
     tmap = common.targets('ui')
     slots = {n: tmap[f'ui:play-new_slot{n}'] for n in range(1, 5)}
-    data = exepatch.patch((gdir / EXE).read_bytes(), slots)
+    sections, symbols = subhook.compile_blob()
+    sections = subhook.set_palette(sections, symbols, load_speakers()[0])
+    data = exepatch.patch((gdir / EXE).read_bytes(), slots, (sections, symbols))
     write(EXE, data)
-    return {EXE: 'subtitle text, label fonts, save-slot text'}
+    return {EXE: f'subtitle display ({len(sections[0][3])} bytes of new code), label fonts, save-slot text'}
 
 
 def original_inputs(gdir):
